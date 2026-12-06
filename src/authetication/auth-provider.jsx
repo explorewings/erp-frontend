@@ -18,6 +18,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(readStoredSession)
   const [accessRefreshError, setAccessRefreshError] = useState('')
   const [menuAccessLoading, setMenuAccessLoading] = useState(true)
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   useEffect(() => {
     if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
@@ -41,7 +42,15 @@ export function AuthProvider({ children }) {
       ))
       setAccessRefreshError('')
     } catch (error) {
-      setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
+      if (error?.isSessionError) {
+        // Token rejected: end the session now and show the expired-session
+        // screen instead of a retryable "cannot reach the server" error.
+        setSession(null)
+        setAccessRefreshError('')
+        setSessionExpired(true)
+      } else {
+        setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
+      }
     } finally {
       setMenuAccessLoading(false)
     }
@@ -71,7 +80,14 @@ export function AuthProvider({ children }) {
         ))
         setAccessRefreshError('')
       } catch (error) {
-        if (!cancelled) {
+        if (cancelled) return
+        if (error?.isSessionError) {
+          // Token rejected (401): clear the session and show the expired
+          // screen rather than a server-error banner.
+          setSession(null)
+          setAccessRefreshError('')
+          setSessionExpired(true)
+        } else {
           setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
         }
       } finally {
@@ -111,20 +127,23 @@ export function AuthProvider({ children }) {
       accessRefreshError,
       menuAccessLoading,
       isAuthenticated: Boolean(session?.token),
+      sessionExpired,
       canAccess,
       refreshMenuAccess,
       login: async (credentials) => {
         const data = await loginRequest(credentials)
         setMenuAccessLoading(true)
+        setSessionExpired(false)
         setSession(data)
         return data
       },
       logout: () => {
         setMenuAccessLoading(false)
+        setSessionExpired(false)
         setSession(null)
       },
     }),
-    [session, grantedMenus, accessRefreshError, menuAccessLoading, refreshMenuAccess],
+    [session, grantedMenus, accessRefreshError, menuAccessLoading, sessionExpired, refreshMenuAccess],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

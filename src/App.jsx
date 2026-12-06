@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './authetication/auth-provider.jsx'
 import { useAuth } from './authetication/auth-context.js'
 import Login from './authetication/pages/login.jsx'
+import SessionExpiredNotice from './authetication/pages/session-expired.jsx'
 import ErpLayout from './erplayout/components/erp-layout.jsx'
 import { NAV_ITEMS } from './erplayout/nav.js'
 import Calendar from './calendar/pages/calendar.jsx'
@@ -13,12 +14,14 @@ import Settings from './settings/pages/settings.jsx'
 import Reports from './reports/pages/reports.jsx'
 
 function RequireAuth({ children }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, sessionExpired } = useAuth()
+  if (sessionExpired) return <SessionExpiredNotice />
   return isAuthenticated ? children : <Navigate to="/login" replace />
 }
 
 function RequireSuperadmin({ children }) {
-  const { user, menuAccessLoading } = useAuth()
+  const { user, menuAccessLoading, sessionExpired } = useAuth()
+  if (sessionExpired) return <SessionExpiredNotice />
   if (menuAccessLoading) return null
   if (user?.role !== 'superadmin' && user?.role !== 'superuser') {
     return <Navigate to="/erp" replace />
@@ -27,7 +30,8 @@ function RequireSuperadmin({ children }) {
 }
 
 function RequireMenuAccess({ menuKey, children }) {
-  const { canAccess, menuAccessLoading, user } = useAuth()
+  const { canAccess, menuAccessLoading, user, sessionExpired } = useAuth()
+  if (sessionExpired) return <SessionExpiredNotice />
   const isSuperuser = user?.role === 'superadmin' || user?.role === 'superuser'
   if (menuAccessLoading && !isSuperuser) return null
   if (canAccess(menuKey)) return children
@@ -36,7 +40,8 @@ function RequireMenuAccess({ menuKey, children }) {
 }
 
 function HomeRoute() {
-  const { canAccess, menuAccessLoading, user } = useAuth()
+  const { canAccess, menuAccessLoading, user, sessionExpired } = useAuth()
+  if (sessionExpired) return <SessionExpiredNotice />
   const isSuperuser = user?.role === 'superadmin' || user?.role === 'superuser'
   if (menuAccessLoading && !isSuperuser) return null
   // Prefer the calendar, then fall back to the first allowed menu in nav order.
@@ -46,7 +51,8 @@ function HomeRoute() {
 }
 
 function NoMenuAccess() {
-  const { accessRefreshError, menuAccessLoading, refreshMenuAccess } = useAuth()
+  const { accessRefreshError, menuAccessLoading, refreshMenuAccess, sessionExpired } = useAuth()
+  if (sessionExpired) return <SessionExpiredNotice />
   if (menuAccessLoading) return null
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">

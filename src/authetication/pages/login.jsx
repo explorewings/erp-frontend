@@ -9,7 +9,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState(null)
   const [toast, setToast] = useState(null)
-  const { login } = useAuth()
+  const { login, sessionExpired } = useAuth()
   const navigate = useNavigate()
 
   const handleSubmit = async (credentials) => {
@@ -60,6 +60,16 @@ export default function Login() {
 
         <div className="ew-rise rounded-panel border border-line bg-surface p-6 shadow-panel sm:p-7">
           <LoginForm onSubmit={handleSubmit} loading={loading} />
+
+          {sessionExpired && !message ? (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-2.5 rounded-control border border-danger/25 bg-danger-soft px-3.5 py-3 text-body-sm leading-snug text-danger-strong"
+            >
+              <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Your session expired. Please sign in again.</span>
+            </div>
+          ) : null}
 
           {message && (
             <div

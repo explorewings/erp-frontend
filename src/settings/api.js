@@ -1,4 +1,4 @@
-import { API_BASE_URL, getApiErrorMessage } from '../authetication/api.js'
+import { API_BASE_URL, getApiErrorMessage, SessionExpiredError } from '../authetication/api.js'
 
 export async function updateUser(token, id, payload) {
   let response
@@ -152,6 +152,9 @@ export async function fetchMyAccess(token) {
     })
   } catch {
     throw new Error('Cannot reach the server while refreshing menu access.')
+  }
+  if (response.status === 401) {
+    throw new SessionExpiredError()
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
