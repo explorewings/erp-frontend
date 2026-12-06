@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../authetication/auth-context.js'
 import ErpSidebar from './erp-sidebar.jsx'
 import ErpTopbar from './erp-topbar.jsx'
+import BackendUnreachableNotice from './backend-unreachable-notice.jsx'
 
 const COLLAPSE_KEY = 'ew.erp.nav-collapsed'
 
@@ -15,7 +16,7 @@ function readCollapsed() {
 }
 
 export default function ErpLayout() {
-  const { accessRefreshError } = useAuth()
+  const { accessRefreshError, backendUnreachable, retryBackend } = useAuth()
   const [navOpen, setNavOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
@@ -33,6 +34,17 @@ export default function ErpLayout() {
       /* storage unavailable — preference simply does not persist */
     }
   }, [collapsed])
+
+  // Backend unreachable takes over the entire viewport: no sidebar, no
+  // topbar, no page content. The session is preserved, so when the API
+  // answers again the probes flip the flag back and the console reappears.
+  if (backendUnreachable) {
+    return (
+      <div className="h-screen overflow-y-auto bg-ground text-ink">
+        <BackendUnreachableNotice onRetry={retryBackend} />
+      </div>
+    )
+  }
 
   return (
     <div className="flex h-screen overflow-hidden bg-ground text-ink">

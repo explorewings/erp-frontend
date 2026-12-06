@@ -1,4 +1,4 @@
-import { API_BASE_URL, getApiErrorMessage, SessionExpiredError } from '../authetication/api.js'
+import { API_BASE_URL, getApiErrorMessage, SessionExpiredError, BackendUnreachableError } from '../authetication/api.js'
 
 export async function updateUser(token, id, payload) {
   let response
@@ -12,7 +12,7 @@ export async function updateUser(token, id, payload) {
       body: JSON.stringify(payload),
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -34,7 +34,7 @@ export async function deleteUser(token, id) {
       },
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -57,7 +57,7 @@ export async function searchUsers(token, term = '', limit = 20) {
       },
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -80,7 +80,7 @@ export async function fetchUsers(token) {
       },
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -103,7 +103,7 @@ export async function createUser(token, payload) {
       body: JSON.stringify(payload),
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -129,7 +129,7 @@ export async function checkUserAvailability(token, payload) {
       body: JSON.stringify(payload),
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)
@@ -151,7 +151,7 @@ export async function fetchMyAccess(token) {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     })
   } catch {
-    throw new Error('Cannot reach the server while refreshing menu access.')
+    throw new BackendUnreachableError('Cannot reach the server while refreshing menu access.')
   }
   if (response.status === 401) {
     throw new SessionExpiredError()

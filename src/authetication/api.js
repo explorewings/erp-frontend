@@ -23,6 +23,19 @@ export class SessionExpiredError extends Error {
   }
 }
 
+/**
+ * Marks a network-level failure (fetch rejected: server down, DNS, CORS).
+ * The auth provider uses this to show the "backend not reachable" wrapper;
+ * a thrown error without this flag is an ordinary API error.
+ */
+export class BackendUnreachableError extends Error {
+  constructor(message = 'Cannot reach the server.') {
+    super(message)
+    this.name = 'BackendUnreachableError'
+    this.isNetworkError = true
+  }
+}
+
 function extractMessage(data, fallback) {
   if (!data) return fallback
   const { message } = data
@@ -40,7 +53,7 @@ export async function loginRequest({ email, password }) {
       body: JSON.stringify({ email, password }),
     })
   } catch {
-    throw new Error('Cannot reach the server. Is the API running?')
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
   }
 
   const data = await response.json().catch(() => null)

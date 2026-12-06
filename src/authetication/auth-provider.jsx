@@ -5,6 +5,12 @@ import { fetchMyAccess } from '../settings/api.js'
 
 const STORAGE_KEY = 'ew.erp.session'
 
+// Consecutive network failures before we stop retrying and show the
+// "backend not reachable" wrapper. Two lets a single dropped request (sleep,
+// brief network blip) self-heal on the next focus/interval without the user
+// seeing a full outage screen.
+const UNREACHABLE_THRESHOLD = 2
+
 function readStoredSession() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -19,6 +25,8 @@ export function AuthProvider({ children }) {
   const [accessRefreshError, setAccessRefreshError] = useState('')
   const [menuAccessLoading, setMenuAccessLoading] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
+  const [backendUnreachable, setBackendUnreachable] = useState(false)
+  const networkFailures = { current: 0 }
 
   useEffect(() => {
     if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
@@ -48,6 +56,17 @@ export function AuthProvider({ children }) {
         setSession(null)
         setAccessRefreshError('')
         setSessionExpired(true)
+      } else if (error?.isNetworkError) {
+        // Network failure: a single blip self-heals on the next probe, but
+        // consecutive failures mean the backend is down — flip to the
+        // full-screen unreachable state.
+        networkFailures.current += 1
+        if (networkFailures.current >= UNREACHABLE_THRESHOLD) {
+          setBackendUnreachable(true)
+          setAccessRefreshError('')
+        } else {
+          setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
+        }
       } else {
         setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
       }
@@ -55,6 +74,11 @@ export function AuthProvider({ children }) {
       setMenuAccessLoading(false)
     }
   }, [session?.token])
+
+  // Exposed so the full-screen notice's "Try again" can probe immediately.
+  const retryBackend = useCallback(() => {
+    void refreshMenuAccess()
+  }, [refreshMenuAccess])
 
   useEffect(() => {
     const token = session?.token
@@ -69,6 +93,8 @@ export function AuthProvider({ children }) {
       try {
         const access = await fetchMyAccess(token)
         if (cancelled) return
+        networkFailures.current = 0
+        setBackendUnreachable(false)
         setSession((current) => (
           current?.token === token
             ? {
@@ -87,6 +113,18 @@ export function AuthProvider({ children }) {
           setSession(null)
           setAccessRefreshError('')
           setSessionExpired(true)
+        } else if (error?.isNetworkError) {
+          // Network failure: same escalation as the manual refresh. Once the
+          // threshold is reached the console shows the unreachable wrapper;
+          // the focus/interval listeners keep probing so it recovers on its
+          // own when the backend answers again.
+          networkFailures.current += 1
+          if (networkFailures.current >= UNREACHABLE_THRESHOLD) {
+            setBackendUnreachable(true)
+            setAccessRefreshError('')
+          } else {
+            setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
+          }
         } else {
           setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
         }
@@ -99,8 +137,11 @@ export function AuthProvider({ children }) {
     // grants so users are not bounced to the no-access screen.
     if (!Array.isArray(session?.grantedMenus)) setMenuAccessLoading(true)
     void load()
+    // While the backend is down, probe aggressively so the console recovers
+    // as soon as it answers (the 60s interval is too slow to feel automatic);
+    // the focus listener still catches window switches.
     const refreshOnFocus = () => void load()
-    const refreshInterval = window.setInterval(refreshOnFocus, 60_000)
+    const refreshInterval = window.setInterval(refreshOnFocus, 10_000)
     window.addEventListener('focus', refreshOnFocus)
     return () => {
       cancelled = true
@@ -128,22 +169,28 @@ export function AuthProvider({ children }) {
       menuAccessLoading,
       isAuthenticated: Boolean(session?.token),
       sessionExpired,
+      backendUnreachable,
+      retryBackend,
       canAccess,
       refreshMenuAccess,
       login: async (credentials) => {
         const data = await loginRequest(credentials)
         setMenuAccessLoading(true)
         setSessionExpired(false)
+        setBackendUnreachable(false)
+        networkFailures.current = 0
         setSession(data)
         return data
       },
       logout: () => {
         setMenuAccessLoading(false)
         setSessionExpired(false)
+        setBackendUnreachable(false)
+        networkFailures.current = 0
         setSession(null)
       },
     }),
-    [session, grantedMenus, accessRefreshError, menuAccessLoading, sessionExpired, refreshMenuAccess],
+    [session, grantedMenus, accessRefreshError, menuAccessLoading, sessionExpired, backendUnreachable, retryBackend, refreshMenuAccess],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
