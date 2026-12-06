@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LuCheck, LuPencil, LuTrash2 } from 'react-icons/lu'
 import { createCrmPipeline, fetchCrmEligibleUsers } from '../api.js'
 import { hasNameConflict, isSuperRole } from '../utils.js'
@@ -6,6 +7,9 @@ import InlineError from './inline-error.jsx'
 
 const CREATE_STEPS = [1, 2, 3]
 const LAST_STEP = CREATE_STEPS[CREATE_STEPS.length - 1]
+
+/** The wizard's Previous/Next buttons portal into the drawer's footer. */
+const FORM_ID = 'create-pipeline-form'
 
 const TEMPLATES = [
   {
@@ -289,7 +293,7 @@ function AllowedUsersPicker({
  * Create tab of the pipeline drawer: name + template, stages, allowed users.
  * The drawer owns `step` so it can show the step markers in its header.
  */
-export default function CreatePipelineWizard({ token, user, step, onStepChange, onBusyChange, onCreated }) {
+export default function CreatePipelineWizard({ token, user, step, onStepChange, onBusyChange, onCreated, footerEl }) {
   const [name, setName] = useState('')
   const [template, setTemplate] = useState(TEMPLATES[0].key)
   const [templateStages, setTemplateStages] = useState(defaultTemplateStages)
@@ -373,7 +377,7 @@ export default function CreatePipelineWizard({ token, user, step, onStepChange, 
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form id={FORM_ID} onSubmit={handleSubmit} className="space-y-4">
       {step === 1 && (
         <>
           <label className="block w-3/5 shrink-0">
@@ -407,39 +411,45 @@ export default function CreatePipelineWizard({ token, user, step, onStepChange, 
 
       <InlineError>{error}</InlineError>
 
-      <div className="flex justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => onStepChange(Math.max(1, step - 1))}
-          disabled={step === 1}
-          className="rounded-xs border bg-ground px-4 py-2 text-sm font-medium text-[var(--ew-muted)] disabled:opacity-40"
-          style={{ borderColor: 'var(--ew-line)' }}
-        >
-          Previous
-        </button>
-        {/* Distinct keys so React never turns the clicked Next button into the
-            submit button mid-click, which would submit the form on step change. */}
-        {step === LAST_STEP ? (
-          <button
-            key="create"
-            type="submit"
-            disabled={isCreating || isLoadingUsers || Boolean(usersError) || !name.trim()}
-            className="h-9 rounded-xs bg-[#cc785c] px-4 text-sm font-medium text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-60"
-          >
-            {isCreating ? 'Creating...' : 'Create pipeline'}
-          </button>
-        ) : (
-          <button
-            key="next"
-            type="button"
-            onClick={() => onStepChange(step + 1)}
-            disabled={!canAdvance}
-            className="rounded-xs bg-[#cc785c] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-40"
-          >
-            Next
-          </button>
-        )}
-      </div>
+      {footerEl
+        ? createPortal(
+            <div className="flex w-full items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => onStepChange(Math.max(1, step - 1))}
+                disabled={step === 1 || isCreating}
+                className="h-9 rounded-xs border bg-ground px-4 text-sm font-medium text-[var(--ew-muted)] disabled:opacity-40"
+                style={{ borderColor: 'var(--ew-line)' }}
+              >
+                Previous
+              </button>
+              {/* Distinct keys so React never turns the clicked Next button into the
+                  submit button mid-click, which would submit the form on step change. */}
+              {step === LAST_STEP ? (
+                <button
+                  key="create"
+                  type="submit"
+                  form={FORM_ID}
+                  disabled={isCreating || isLoadingUsers || Boolean(usersError) || !name.trim()}
+                  className="h-9 rounded-xs bg-[#cc785c] px-4 text-sm font-medium text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-60"
+                >
+                  {isCreating ? 'Creating...' : 'Create pipeline'}
+                </button>
+              ) : (
+                <button
+                  key="next"
+                  type="button"
+                  onClick={() => onStepChange(step + 1)}
+                  disabled={!canAdvance}
+                  className="h-9 rounded-xs bg-[#cc785c] px-4 text-sm font-medium text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-40"
+                >
+                  Next
+                </button>
+              )}
+            </div>,
+            footerEl,
+          )
+        : null}
     </form>
   )
 }

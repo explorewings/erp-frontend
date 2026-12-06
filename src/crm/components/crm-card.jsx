@@ -107,7 +107,7 @@ const DealCardBody = memo(function DealCardBody({
                   title="Not available yet"
                   className={`${menuItemClass} cursor-not-allowed text-[var(--ew-muted)] opacity-50`}
                 >
-                  Copy to pipeline
+                  Add to another pipeline
                 </button>
               </div>
             ) : null}

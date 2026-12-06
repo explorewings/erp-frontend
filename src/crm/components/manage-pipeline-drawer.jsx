@@ -44,6 +44,8 @@ function PipelineManagerDrawer({
   const [activeTab, setActiveTab] = useState(initialTab === 'create' ? 'create' : 'manage')
   const [createStep, setCreateStep] = useState(1)
   const [isBusy, setIsBusy] = useState(false)
+  // Footer node the create wizard portals its Previous/Next buttons into.
+  const [footerEl, setFooterEl] = useState(null)
   // Bumped after a successful create so the wizard starts over.
   const [wizardKey, setWizardKey] = useState(0)
   const onCloseRef = useRef(onClose)
@@ -170,9 +172,18 @@ function PipelineManagerDrawer({
                 onStepChange={setCreateStep}
                 onBusyChange={setIsBusy}
                 onCreated={handleCreated}
+                footerEl={footerEl}
               />
             </div>
           </div>
+
+          {/* The create wizard portals its Previous/Next actions into this footer
+              so they stay pinned while the step content scrolls. */}
+          <footer
+            ref={setFooterEl}
+            hidden={activeTab !== 'create'}
+            className="shrink-0 border-t border-[var(--ew-line)] bg-[var(--ew-surface)] px-5 py-3"
+          />
         </aside>
       </div>
     </>,

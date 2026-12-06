@@ -465,11 +465,6 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
 
             {!result && step === 3 ? (
               <div>
-                <StepHeading title="Destination">
-                  {mode === 'copy'
-                    ? `The deals stay in ${pipeline.name} and are also added to the pipeline you pick.`
-                    : `The deals leave ${pipeline.name} and move to the pipeline you pick.`}
-                </StepHeading>
                 <SlidingTabs
                   tabs={MODE_TABS}
                   activeTab={mode}
@@ -477,7 +472,15 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
                   ariaLabel="Deal transfer mode"
                   idPrefix="deal-transfer"
                 />
-                <ul className="mt-4 space-y-1.5" role="radiogroup" aria-label="Target pipeline">
+                <div className="mt-4">
+                  <StepHeading title="Destination">
+                    {mode === 'copy'
+                      ? `The deals stay in ${pipeline.name}; a copy is created in the pipeline you pick.`
+                      : `The deals leave ${pipeline.name} and move to the pipeline you pick.`}{' '}
+                    Transferred deals start unassigned unless the target pipeline uses Round robin or Single user.
+                  </StepHeading>
+                </div>
+                <ul className="space-y-1.5" role="radiogroup" aria-label="Target pipeline">
                   {targetPipelines.map((item) => {
                     const isSelected = item.id === targetPipeline?.id
                     return (
@@ -541,9 +544,6 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
                     </li>
                   ) : null}
                 </ul>
-                <p className="mt-3 text-xs leading-relaxed text-[var(--ew-muted)]">
-                  Transferred deals start unassigned unless the target pipeline uses Round robin or Single user.
-                </p>
               </div>
             ) : null}
 
