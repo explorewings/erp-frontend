@@ -6,7 +6,12 @@ import Loader from '../../appcomponents/loader.jsx'
 import InlineError from './inline-error.jsx'
 import PipelineTag from './pipeline-tag.jsx'
 import SlidingTabs from './sliding-tabs.jsx'
-import { fetchCrmBoard, fetchCrmDealIds, transferCrmDeals } from '../api.js'
+import {
+  fetchCrmBoard,
+  fetchCrmDealIds,
+  transferCrmDeal,
+  transferCrmDeals,
+} from '../api.js'
 import { plural, sortStages } from '../utils.js'
 
 /** The client sends at most this many deal ids per request (one progress step). */
@@ -118,17 +123,26 @@ const summariseSkipped = (items) => {
 }
 
 /**
- * Deal transfer drawer: pick deals by stage in the current pipeline, then add
- * them to (copy) or move them into another pipeline. Sends chunks of 100 with
- * progress. Owners start unassigned; only a round-robin or single-user target
- * rule re-assigns them (the server decides).
+ * Deal transfer drawer supports stage-selected bulk transfers and direct
+ * single-deal transfers. Bulk requests are sent in chunks of 100.
  */
-export default function DealTransferDrawer({ token, pipeline, pipelines, onClose, onTransferred }) {
+export default function DealTransferDrawer({
+  token,
+  pipeline,
+  pipelines,
+  selectedDealIds,
+  singleDeal,
+  initialMode = 'copy',
+  onClose,
+  onTransferred,
+}) {
+  const hasFixedSelection = Array.isArray(selectedDealIds) || Boolean(singleDeal)
+  const fixedDealIds = singleDeal ? [singleDeal.id] : (selectedDealIds ?? [])
   const [visible, setVisible] = useState(false)
-  const [step, setStep] = useState(1)
+  const [step, setStep] = useState(() => (hasFixedSelection ? 3 : 1))
   const [method, setMethod] = useState('stage')
   const [selectedStageIds, setSelectedStageIds] = useState(() => new Set())
-  const [mode, setMode] = useState('copy')
+  const [mode, setMode] = useState(initialMode)
   const [targetPipelineId, setTargetPipelineId] = useState('')
   const [targetStageId, setTargetStageId] = useState('')
   const [isRunning, setIsRunning] = useState(false)
@@ -141,7 +155,7 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
   const [countsError, setCountsError] = useState('')
 
   useEffect(() => {
-    if (!pipeline?.id) return undefined
+    if (!pipeline?.id || hasFixedSelection) return undefined
     let cancelled = false
     fetchCrmBoard(token, pipeline.id)
       .then((board) => {
@@ -154,7 +168,7 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
     return () => {
       cancelled = true
     }
-  }, [token, pipeline?.id])
+  }, [token, pipeline?.id, hasFixedSelection])
   const progressRef = useRef(null)
 
   // When Add / Move starts, bring the progress bar into view (the target list can be long).
@@ -181,8 +195,11 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
   const stages = useMemo(() => sortStages(pipeline?.stages), [pipeline])
   const dealsPerStage = stageCounts
   const selectedDealCount = useMemo(
-    () => [...selectedStageIds].reduce((sum, stageId) => sum + (dealsPerStage.get(stageId) ?? 0), 0),
-    [dealsPerStage, selectedStageIds],
+    () =>
+      hasFixedSelection
+        ? fixedDealIds.length
+        : [...selectedStageIds].reduce((sum, stageId) => sum + (dealsPerStage.get(stageId) ?? 0), 0),
+    [dealsPerStage, fixedDealIds.length, hasFixedSelection, selectedStageIds],
   )
   const targetPipelines = useMemo(
     () => pipelines.filter((item) => item.id !== pipeline?.id && (item.stages?.length ?? 0) > 0),
@@ -190,16 +207,26 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
   )
   const targetPipeline = targetPipelines.find((item) => String(item.id) === targetPipelineId) ?? null
   const targetStages = useMemo(() => sortStages(targetPipeline?.stages), [targetPipeline])
+  const transferSubject = selectedDealCount === 1 ? 'This deal' : 'These deals'
 
   if (!pipeline) return null
 
   const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0
+  const assignmentNotice = targetPipeline
+    ? {
+        round_robin: `${transferSubject} will be reassigned by the target pipeline’s Round robin rule to an eligible user, or left unassigned if none is eligible.`,
+        single_user: `${transferSubject} will be assigned by the target pipeline’s Single user rule to its configured eligible user, or left unassigned if unavailable.`,
+        creator: `${transferSubject} will be unassigned because the target pipeline uses the Creator assignment rule.`,
+        manual: `${transferSubject} will be unassigned because the target pipeline uses the Manual assignment rule.`,
+      }[targetPipeline.dealAssignmentMethod] ??
+      `${transferSubject} will follow the target pipeline’s assignment rule.`
+    : `Choose a destination pipeline to see how ${selectedDealCount === 1 ? 'this deal' : 'these deals'} will be assigned.`
   const canContinue =
     step === 1
       ? method === 'stage'
       : step === 2
         ? selectedDealCount > 0
-        : Boolean(targetPipeline && targetStageId)
+        : Boolean(targetPipeline && targetStageId && selectedDealCount > 0)
 
   const toggleStage = (stageId) => {
     setSelectedStageIds((current) => {
@@ -237,7 +264,26 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
     setIsRunning(true)
     try {
       // Every deal in the chosen stages, not just the cards loaded on the board.
-      const { ids = [] } = await fetchCrmDealIds(token, pipeline.id, [...selectedStageIds])
+      if (singleDeal) {
+        const response = await transferCrmDeal(token, singleDeal.id, {
+          mode,
+          targetPipelineId: targetPipeline.id,
+          targetStageId: targetStageId ? Number(targetStageId) : undefined,
+        })
+        setProgress({ done: 1, total: 1 })
+        setResult({
+          transferred: 1,
+          unassigned: response.deal?.assignedUserId ? 0 : 1,
+          missing: 0,
+          skipped: [],
+        })
+        onTransferred?.()
+        return
+      }
+
+      const { ids = [] } = hasFixedSelection
+        ? { ids: fixedDealIds }
+        : await fetchCrmDealIds(token, pipeline.id, [...selectedStageIds])
       setProgress({ done: 0, total: ids.length })
       for (let offset = 0; offset < ids.length; offset += CHUNK_SIZE) {
         const chunk = ids.slice(offset, offset + CHUNK_SIZE)
@@ -269,7 +315,7 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
 
   const footerSummary = result
     ? ''
-    : step === 1
+    : !hasFixedSelection && step === 1
       ? `${plural(stages.length, 'stage')} in ${pipeline.name}`
       : `${plural(selectedDealCount, 'deal')} selected`
 
@@ -477,8 +523,16 @@ export default function DealTransferDrawer({ token, pipeline, pipelines, onClose
                     {mode === 'copy'
                       ? `The deals stay in ${pipeline.name}; a copy is created in the pipeline you pick.`
                       : `The deals leave ${pipeline.name} and move to the pipeline you pick.`}{' '}
-                    Transferred deals start unassigned unless the target pipeline uses Round robin or Single user.
+                    Assignment follows the target pipeline’s rule.
                   </StepHeading>
+                  <div
+                    className="mb-4 mt-3 flex items-start gap-2 rounded-control border border-[#cc785c]/30 bg-[#cc785c]/5 px-3 py-2.5 text-xs leading-relaxed text-[var(--ew-ink)]"
+                    role="status"
+                    aria-live="polite"
+                  >
+                    <LuInfo className="mt-0.5 h-4 w-4 shrink-0 text-[#b76c4f]" aria-hidden="true" />
+                    <span>{assignmentNotice}</span>
+                  </div>
                 </div>
                 <ul className="space-y-1.5" role="radiogroup" aria-label="Target pipeline">
                   {targetPipelines.map((item) => {

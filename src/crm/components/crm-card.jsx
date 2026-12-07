@@ -20,8 +20,12 @@ function formatAdded(value) {
 const DealCardBody = memo(function DealCardBody({
   deal,
   showSettings = false,
+  selectionMode = false,
+  selected = false,
   onView,
   onRequestDelete,
+  onRequestTransfer,
+  onToggleSelect,
 }) {
   const { client } = deal
   const [menuOpen, setMenuOpen] = useState(false)
@@ -51,6 +55,17 @@ const DealCardBody = memo(function DealCardBody({
   return (
     <>
       <div className="flex items-start gap-2">
+        {selectionMode ? (
+          <input
+            type="checkbox"
+            checked={selected}
+            aria-label={`Select ${client.name}`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onChange={() => onToggleSelect?.(deal)}
+            className="mt-1 h-4 w-4 shrink-0 accent-[#cc785c]"
+          />
+        ) : null}
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold leading-5 text-[var(--ew-ink)]" title={client.name}>
           {client.name}
         </h3>
@@ -91,24 +106,32 @@ const DealCardBody = memo(function DealCardBody({
                 >
                   Delete
                 </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled
-                  title="Not available yet"
-                  className={`${menuItemClass} cursor-not-allowed text-[var(--ew-muted)] opacity-50`}
-                >
-                  Move to pipeline
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled
-                  title="Not available yet"
-                  className={`${menuItemClass} cursor-not-allowed text-[var(--ew-muted)] opacity-50`}
-                >
-                  Add to another pipeline
-                </button>
+                {onRequestTransfer ? (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenu()
+                        onRequestTransfer(deal, 'move')
+                      }}
+                      className={`${menuItemClass} text-[var(--ew-ink)] hover:bg-ground/70`}
+                    >
+                      Move to pipeline
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        closeMenu()
+                        onRequestTransfer(deal, 'copy')
+                      }}
+                      className={`${menuItemClass} text-[var(--ew-ink)] hover:bg-ground/70`}
+                    >
+                      Add to another pipeline
+                    </button>
+                  </>
+                ) : null}
               </div>
             ) : null}
           </div>
@@ -166,7 +189,16 @@ const cardSurface =
  * A deal on the board. While it is being dragged, the card stays in its column
  * as a dashed slot and the moving copy is rendered by <DealCardOverlay>.
  */
-function CrmCard({ deal, draggable = false, onView, onRequestDeleteDeal }) {
+function CrmCard({
+  deal,
+  draggable = false,
+  selectionMode = false,
+  selected = false,
+  onView,
+  onRequestDeleteDeal,
+  onRequestTransfer,
+  onToggleSelect,
+}) {
   const client = deal?.client
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: dealDndId(deal?.id),
@@ -204,9 +236,13 @@ function CrmCard({ deal, draggable = false, onView, onRequestDeleteDeal }) {
     >
       <DealCardBody
         deal={deal}
-        showSettings={Boolean(onRequestDeleteDeal)}
+        showSettings={Boolean(onRequestDeleteDeal) && !selectionMode}
+        selectionMode={selectionMode}
+        selected={selected}
         onView={onView}
         onRequestDelete={onRequestDeleteDeal}
+        onRequestTransfer={onRequestTransfer}
+        onToggleSelect={onToggleSelect}
       />
     </article>
   )

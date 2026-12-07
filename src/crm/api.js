@@ -218,6 +218,16 @@ export async function deleteCrmDeal(token, dealId) {
   return readResponse(response, 'Unable to delete deal.')
 }
 
+/** Deletes one chunk (≤ 100 deals) from a pipeline without deleting clients. */
+export async function deleteCrmDeals(token, pipelineId, dealIds) {
+  const response = await fetch(`${API_BASE_URL}/crm/deals/delete`, {
+    method: 'POST',
+    headers: authHeaders(token, true),
+    body: JSON.stringify({ pipelineId, dealIds }),
+  })
+  return readResponse(response, 'Unable to delete selected deals.')
+}
+
 /** Saved assignment rule, deal totals and per-user load of a pipeline. */
 export async function fetchCrmAssignmentOverview(token, pipelineId) {
   const response = await fetch(`${API_BASE_URL}/crm/pipelines/${pipelineId}/assignment`, {
@@ -293,4 +303,22 @@ export async function transferCrmDeals(token, { mode, dealIds, targetPipelineId,
     }),
   })
   return readResponse(response, 'Unable to transfer deals.')
+}
+
+/** Moves or adds one deal to another pipeline using the target's assignment rule. */
+export async function transferCrmDeal(
+  token,
+  dealId,
+  { mode, targetPipelineId, targetStageId },
+) {
+  const response = await fetch(`${API_BASE_URL}/crm/deals/${dealId}/transfer`, {
+    method: 'POST',
+    headers: authHeaders(token, true),
+    body: JSON.stringify({
+      mode,
+      targetPipelineId,
+      ...(targetStageId ? { targetStageId } : {}),
+    }),
+  })
+  return readResponse(response, 'Unable to transfer deal.')
 }

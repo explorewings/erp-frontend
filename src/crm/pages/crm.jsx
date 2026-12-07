@@ -4,6 +4,7 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuCreditCard,
+  LuChevronDown,
   LuLayers,
   LuListChecks,
   LuMonitor,
@@ -11,6 +12,7 @@ import {
   LuSearch,
   LuSettings2,
   LuUsers,
+  LuX,
 } from 'react-icons/lu'
 import { useAuth } from '../../authetication/auth-context.js'
 import Alert from '../../appcomponents/alert.jsx'
@@ -28,7 +30,7 @@ import PipelineSelect from '../components/pipeline-select.jsx'
 import PipelineTag from '../components/pipeline-tag.jsx'
 import SlidingTabs from '../components/sliding-tabs.jsx'
 import { scrollBoardByColumns } from '../board-scroll.js'
-import { deleteCrmDeal } from '../api.js'
+import { deleteCrmDeal, deleteCrmDeals, fetchCrmDealIds } from '../api.js'
 import { isSuperRole } from '../utils.js'
 import useCrmDeals from '../hooks/use-crm-deals.js'
 import useCrmPipelines from '../hooks/use-crm-pipelines.js'
@@ -178,16 +180,44 @@ export default function Crm() {
   const [isStageDrawerOpen, setIsStageDrawerOpen] = useState(false)
   const [isAssignUsersDrawerOpen, setIsAssignUsersDrawerOpen] = useState(false)
   const [isDealTransferOpen, setIsDealTransferOpen] = useState(false)
+  const [transferRequest, setTransferRequest] = useState(null)
   const [isAddDealOpen, setIsAddDealOpen] = useState(false)
   const [detailsDeal, setDetailsDeal] = useState(null)
   const [dealPendingDelete, setDealPendingDelete] = useState(null)
   const [isDeletingDeal, setIsDeletingDeal] = useState(false)
   const [dealDeleteError, setDealDeleteError] = useState('')
+  const [isSelectingDeals, setIsSelectingDeals] = useState(false)
+  const [selectedDealIds, setSelectedDealIds] = useState(() => new Set())
+  const [selectedStageIds, setSelectedStageIds] = useState(() => new Set())
+  const [pendingStageIds, setPendingStageIds] = useState(() => new Set())
+  const [selectionError, setSelectionError] = useState('')
+  const [selectionMessage, setSelectionMessage] = useState('')
+  const [bulkActionMenuOpen, setBulkActionMenuOpen] = useState(false)
+  const [isBulkDeleteOpen, setIsBulkDeleteOpen] = useState(false)
+  const [isDeletingBulk, setIsDeletingBulk] = useState(false)
+  const [bulkDeleteProgress, setBulkDeleteProgress] = useState({ done: 0, total: 0 })
+  const [bulkDeleteError, setBulkDeleteError] = useState('')
+  const bulkDeleteRunRef = useRef(null)
+  const bulkActionMenuRef = useRef(null)
   const boardScrollerRef = useRef(null)
+  const selectionGenerationRef = useRef(0)
+  const selectedPipelineIdRef = useRef(selectedPipelineId)
 
   // Fall back to the first pipeline when nothing (or a deleted pipeline) is selected.
   const selectedPipeline =
     pipelines.find((pipeline) => String(pipeline.id) === selectedPipelineId) ?? pipelines[0] ?? null
+  useEffect(() => {
+    const nextPipelineId = selectedPipeline?.id == null ? '' : String(selectedPipeline.id)
+    if (String(selectedPipelineIdRef.current ?? '') !== nextPipelineId) {
+      selectionGenerationRef.current += 1
+      selectedPipelineIdRef.current = nextPipelineId
+      setIsSelectingDeals(false)
+      setSelectedDealIds(new Set())
+      setSelectedStageIds(new Set())
+      setPendingStageIds(new Set())
+      setBulkActionMenuOpen(false)
+    }
+  }, [selectedPipeline?.id])
   const stages = selectedPipeline?.stages ?? EMPTY_LIST
   const {
     deals,
@@ -208,10 +238,185 @@ export default function Crm() {
   } = useCrmDeals(token, selectedPipeline?.id ?? null, searchQuery)
   const canAddDeal = Boolean(selectedPipeline) && stages.length > 0
 
+  useEffect(() => {
+    if (!bulkActionMenuOpen) return undefined
+    const closeOnOutsideClick = (event) => {
+      if (!bulkActionMenuRef.current?.contains(event.target)) setBulkActionMenuOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setBulkActionMenuOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [bulkActionMenuOpen])
 
   const selectPipeline = (id) => {
+    selectionGenerationRef.current += 1
+    selectedPipelineIdRef.current = String(id ?? '')
     setSelectedPipelineId(id)
     setSearchQuery('')
+    setIsSelectingDeals(false)
+    setSelectedDealIds(new Set())
+    setSelectedStageIds(new Set())
+    setPendingStageIds(new Set())
+    setSelectionError('')
+    setSelectionMessage('')
+  }
+
+  const toggleSelectionMode = () => {
+    selectionGenerationRef.current += 1
+    const next = !isSelectingDeals
+    setIsSelectingDeals(next)
+    setSelectedDealIds(new Set())
+    setSelectedStageIds(new Set())
+    setPendingStageIds(new Set())
+    setBulkActionMenuOpen(false)
+    setSelectionError('')
+    setSelectionMessage('')
+    if (next && searchQuery) setSearchQuery('')
+  }
+
+  const toggleDealSelection = (deal) => {
+    setSelectedDealIds((current) => {
+      const next = new Set(current)
+      if (next.has(deal.id)) next.delete(deal.id)
+      else next.add(deal.id)
+      return next
+    })
+    setSelectedStageIds((current) => {
+      const next = new Set(current)
+      next.delete(deal.stageId)
+      return next
+    })
+  }
+
+  const toggleStageSelection = async (stageId) => {
+    if (!selectedPipeline || !isSelectingDeals || pendingStageIds.has(stageId)) return
+    const requestGeneration = selectionGenerationRef.current
+    const requestPipelineId = String(selectedPipeline.id)
+    setPendingStageIds((current) => new Set(current).add(stageId))
+    setSelectionError('')
+    try {
+      const response = await fetchCrmDealIds(token, selectedPipeline.id, [stageId])
+      if (!Array.isArray(response?.ids)) {
+        throw new Error('The server returned an invalid list of deals for this stage.')
+      }
+      if (
+        requestGeneration !== selectionGenerationRef.current ||
+        requestPipelineId !== String(selectedPipelineIdRef.current ?? '')
+      ) {
+        return
+      }
+      const { ids } = response
+      const shouldDeselect = selectedStageIds.has(stageId)
+      setSelectedDealIds((current) => {
+        const next = new Set(current)
+        ids.forEach((id) => (shouldDeselect ? next.delete(id) : next.add(id)))
+        return next
+      })
+      setSelectedStageIds((current) => {
+        const next = new Set(current)
+        if (shouldDeselect) next.delete(stageId)
+        else next.add(stageId)
+        return next
+      })
+    } catch (err) {
+      if (requestGeneration === selectionGenerationRef.current) {
+        setSelectionError(err?.message || 'Unable to select deals in this stage.')
+      }
+    } finally {
+      if (requestGeneration === selectionGenerationRef.current) {
+        setPendingStageIds((current) => {
+          const next = new Set(current)
+          next.delete(stageId)
+          return next
+        })
+      }
+    }
+  }
+
+  const requestSingleTransfer = useCallback((deal, mode) => {
+    setTransferRequest({ singleDeal: deal, mode })
+    setIsDealTransferOpen(false)
+  }, [])
+
+  const requestBulkTransfer = (mode) => {
+    if (selectedDealIds.size === 0 || pendingStageIds.size > 0) return
+    setBulkActionMenuOpen(false)
+    setTransferRequest({ dealIds: [...selectedDealIds], mode })
+    setIsDealTransferOpen(false)
+  }
+
+  const requestBulkDelete = () => {
+    if (selectedDealIds.size === 0 || pendingStageIds.size > 0) return
+    setBulkActionMenuOpen(false)
+    bulkDeleteRunRef.current = null
+    setBulkDeleteProgress({ done: 0, total: selectedDealIds.size })
+    setBulkDeleteError('')
+    setIsBulkDeleteOpen(true)
+  }
+
+  const confirmBulkDelete = async () => {
+    if (!selectedPipeline || isDeletingBulk) return
+    const run =
+      bulkDeleteRunRef.current ??
+      {
+        ids: [...selectedDealIds],
+        offset: 0,
+        deleted: 0,
+        missing: 0,
+      }
+    if (run.ids.length === 0) return
+    bulkDeleteRunRef.current = run
+    setIsDeletingBulk(true)
+    setBulkDeleteError('')
+    setBulkDeleteProgress({ done: run.offset, total: run.ids.length })
+    try {
+      for (let offset = run.offset; offset < run.ids.length; offset += 100) {
+        const chunk = run.ids.slice(offset, offset + 100)
+        const response = await deleteCrmDeals(token, selectedPipeline.id, chunk)
+        if (
+          !Number.isInteger(response?.deletedCount) ||
+          !Number.isInteger(response?.missingCount) ||
+          response.deletedCount < 0 ||
+          response.missingCount < 0 ||
+          response.deletedCount + response.missingCount !== chunk.length
+        ) {
+          throw new Error('The server returned an invalid bulk-delete result.')
+        }
+        run.deleted += response.deletedCount
+        run.missing += response.missingCount
+        run.offset = offset + chunk.length
+        setBulkDeleteProgress({ done: run.offset, total: run.ids.length })
+      }
+      run.ids.forEach(removeDeal)
+      reloadDeals()
+      selectionGenerationRef.current += 1
+      setIsSelectingDeals(false)
+      setSelectedDealIds(new Set())
+      setSelectedStageIds(new Set())
+      setPendingStageIds(new Set())
+      setSelectionMessage(
+        `${run.deleted} ${run.deleted === 1 ? 'deal' : 'deals'} deleted.${run.missing ? ` ${run.missing} no longer existed.` : ''}`,
+      )
+      setIsBulkDeleteOpen(false)
+      bulkDeleteRunRef.current = null
+    } catch (err) {
+      setBulkDeleteError(err?.message || 'Unable to delete selected deals.')
+    } finally {
+      setIsDeletingBulk(false)
+    }
+  }
+
+  const cancelBulkDelete = () => {
+    if (isDeletingBulk) return
+    setIsBulkDeleteOpen(false)
+    setBulkDeleteError('')
+    bulkDeleteRunRef.current = null
   }
 
   const requestDeleteDeal = useCallback((deal) => {
@@ -274,25 +479,95 @@ export default function Crm() {
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
+                disabled={isSelectingDeals}
                 aria-label="Search current pipeline"
-                className={`${toolbarButton} h-9 min-h-9 w-9`}
+                title={isSelectingDeals ? 'Exit selection to search' : 'Search current pipeline'}
+                className={`${toolbarButton} h-9 min-h-9 w-9 disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <LuSearch className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setIsAddDealOpen(true)}
-                disabled={!canAddDeal}
+                disabled={!canAddDeal || isSelectingDeals}
                 aria-label="Add deal"
-                title={canAddDeal ? 'Add deal' : 'Select a pipeline with stages to add deals'}
+                title={isSelectingDeals ? 'Exit selection to add a deal' : canAddDeal ? 'Add deal' : 'Select a pipeline with stages to add deals'}
                 className={`${toolbarButton} h-9 min-h-9 w-9 disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <LuPlus className="h-4 w-4" />
               </button>
-              {/* Select is a placeholder until bulk deal actions are specified. */}
-              <button type="button" className={`${toolbarButton} h-9 min-h-9 px-3 text-sm font-medium`}>
-                Select
-              </button>
+              <div className="relative" ref={bulkActionMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isSelectingDeals) {
+                      toggleSelectionMode()
+                      setBulkActionMenuOpen(true)
+                    } else {
+                      setBulkActionMenuOpen((open) => !open)
+                    }
+                  }}
+                  aria-pressed={isSelectingDeals}
+                  aria-haspopup={isSelectingDeals ? 'menu' : undefined}
+                  aria-expanded={isSelectingDeals ? bulkActionMenuOpen : undefined}
+                  className={`${toolbarButton} h-9 min-h-9 gap-1.5 px-3 text-sm font-medium`}
+                >
+                  {isSelectingDeals ? (
+                    <span className="text-xs tabular-nums">({selectedDealIds.size})</span>
+                  ) : null}
+                  Select
+                  <LuChevronDown className={`h-4 w-4 transition-transform ${bulkActionMenuOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+                {isSelectingDeals && bulkActionMenuOpen ? (
+                  <div
+                    role="menu"
+                    aria-label="Selected deal actions"
+                    className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-[6px] border border-[var(--ew-line)] bg-[var(--ew-surface)] py-1 text-[var(--ew-ink)] shadow-[0_8px_24px_-8px_rgba(27,26,24,0.35)]"
+                  >
+                    {isSuperRole(user?.role) ? (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => requestBulkTransfer('move')}
+                          disabled={selectedDealIds.size === 0 || pendingStageIds.size > 0}
+                          className="w-full px-3 py-2 text-left text-xs font-medium hover:bg-ground/70 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Move to pipeline
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => requestBulkTransfer('copy')}
+                          disabled={selectedDealIds.size === 0 || pendingStageIds.size > 0}
+                          className="w-full px-3 py-2 text-left text-xs font-medium hover:bg-ground/70 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Add to another pipeline
+                        </button>
+                      </>
+                    ) : null}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={requestBulkDelete}
+                      disabled={selectedDealIds.size === 0 || pendingStageIds.size > 0}
+                      className="w-full px-3 py-2 text-left text-xs font-medium text-danger hover:bg-danger/10 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                    <div role="separator" className="my-1 border-t border-[var(--ew-line)]" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={toggleSelectionMode}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[var(--ew-muted)] hover:bg-ground/70 hover:text-[var(--ew-ink)]"
+                    >
+                      <LuX className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cancel selection
+                    </button>
+                  </div>
+                ) : null}
+              </div>
 
               <PipelineSelect
                 pipelines={pipelines}
@@ -331,6 +606,16 @@ export default function Crm() {
 
         {activeTab === 'pipeline' ? (
           <div id="crm-panel-pipeline" role="tabpanel" aria-labelledby="crm-tab-pipeline" className="flex min-h-0 flex-1 flex-col">
+            {selectionError ? (
+              <div className="mx-auto w-full max-w-6xl md:px-4">
+                <InlineError>{selectionError}</InlineError>
+              </div>
+            ) : null}
+            {selectionMessage ? (
+              <p role="status" className="mx-auto w-full max-w-6xl px-4 text-xs text-[var(--ew-muted)]">
+                {selectionMessage}
+              </p>
+            ) : null}
             {isLoading ? (
               <div
                 className="flex min-h-[22rem] flex-1 items-center justify-center rounded-control border border-dashed bg-ground/60"
@@ -386,9 +671,16 @@ export default function Crm() {
                     stageErrors={stageErrors}
                     onLoadMore={loadMore}
                     hasPipeline={Boolean(selectedPipeline)}
-                    onDealMove={dealsError ? undefined : moveDeal}
+                    onDealMove={dealsError || isSelectingDeals ? undefined : moveDeal}
                     onViewDeal={setDetailsDeal}
                     onRequestDeleteDeal={requestDeleteDeal}
+                    onRequestTransferDeal={isSuperRole(user?.role) ? requestSingleTransfer : undefined}
+                    selectionMode={isSelectingDeals}
+                    selectedDealIds={selectedDealIds}
+                    selectedStageIds={selectedStageIds}
+                    pendingStageIds={pendingStageIds}
+                    onToggleDeal={toggleDealSelection}
+                    onSelectStage={toggleStageSelection}
                     onCreatePipeline={() => setPipelineDrawerTab('create')}
                   />
                 )}
@@ -459,16 +751,29 @@ export default function Crm() {
           onRuleChange={(pipelineId, method) => updatePipeline(pipelineId, { dealAssignmentMethod: method })}
           onDealsChange={reloadDeals}
         />
-        {isDealTransferOpen && selectedPipeline ? (
+        {(isDealTransferOpen || transferRequest) && selectedPipeline ? (
           <DealTransferDrawer
             token={token}
             pipeline={selectedPipeline}
             pipelines={pipelines}
-            onClose={() => setIsDealTransferOpen(false)}
+            selectedDealIds={transferRequest?.dealIds}
+            singleDeal={transferRequest?.singleDeal}
+            initialMode={transferRequest?.mode}
+            onClose={() => {
+              setIsDealTransferOpen(false)
+              setTransferRequest(null)
+            }}
             onTransferred={() => {
               // The source board loses moved deals and the target gains copies.
               reloadDeals()
               reload()
+              if (transferRequest) {
+                selectionGenerationRef.current += 1
+                setIsSelectingDeals(false)
+                setSelectedDealIds(new Set())
+                setSelectedStageIds(new Set())
+                setPendingStageIds(new Set())
+              }
             }}
           />
         ) : null}
@@ -490,19 +795,41 @@ export default function Crm() {
           onDeleted={handlePipelineDeleted}
         />
         <Alert
-          open={Boolean(dealPendingDelete)}
-          title="Delete deal?"
+          open={Boolean(dealPendingDelete) || isBulkDeleteOpen}
+          title={isBulkDeleteOpen ? `Delete ${selectedDealIds.size} selected deals?` : 'Delete deal?'}
           description={
-            dealPendingDelete
-              ? `"${dealPendingDelete.client?.name || 'This client'}" will be removed from "${selectedPipeline?.name || 'this pipeline'}". The client and any deals in other pipelines will remain.`
-              : ''
+            isBulkDeleteOpen
+              ? `The selected deals will be removed from "${selectedPipeline?.name || 'this pipeline'}". Their clients and deals in other pipelines will remain.`
+              : dealPendingDelete
+                ? `"${dealPendingDelete.client?.name || 'This client'}" will be removed from "${selectedPipeline?.name || 'this pipeline'}". The client and any deals in other pipelines will remain.`
+                : ''
           }
-          confirmLabel="Delete deal"
-          isConfirming={isDeletingDeal}
-          feedback={dealDeleteError}
-          onConfirm={confirmDeleteDeal}
+          confirmLabel={
+            isBulkDeleteOpen
+              ? bulkDeleteError
+                ? 'Try again'
+                : 'Delete selected deals'
+              : 'Delete deal'
+          }
+          isConfirming={isDeletingDeal || isDeletingBulk}
+          progress={
+            isBulkDeleteOpen && (isDeletingBulk || bulkDeleteError)
+              ? {
+                  label: `Deleted ${bulkDeleteProgress.done} of ${bulkDeleteProgress.total} selected deals.`,
+                  value: bulkDeleteProgress.total
+                    ? Math.round((bulkDeleteProgress.done / bulkDeleteProgress.total) * 100)
+                    : 0,
+                  ariaLabel: 'Bulk delete progress',
+                }
+              : undefined
+          }
+          feedback={isBulkDeleteOpen ? bulkDeleteError : dealDeleteError}
+          confirmingLabel={isBulkDeleteOpen ? 'Deleting deals...' : 'Deleting...'}
+          onConfirm={isBulkDeleteOpen ? confirmBulkDelete : confirmDeleteDeal}
           onCancel={() => {
-            if (!isDeletingDeal) {
+            if (isBulkDeleteOpen) {
+              cancelBulkDelete()
+            } else if (!isDeletingDeal) {
               setDealPendingDelete(null)
               setDealDeleteError('')
             }

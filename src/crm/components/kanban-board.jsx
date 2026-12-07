@@ -12,7 +12,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core'
-import { LuPlus, LuLayers } from 'react-icons/lu'
+import { LuCheck, LuPlus, LuLayers } from 'react-icons/lu'
 import Loader from '../../appcomponents/loader.jsx'
 import { stageDndId } from '../utils.js'
 import CrmCard, { DealCardOverlay } from './crm-card.jsx'
@@ -74,6 +74,10 @@ const StageDeals = memo(function StageDeals({
   onDealMove,
   onViewDeal,
   onRequestDeleteDeal,
+  onRequestTransferDeal,
+  selectionMode,
+  selectedDealIds,
+  onToggleDeal,
 }) {
   const scrollRef = useRef(null)
   const sentinelRef = useRef(null)
@@ -112,8 +116,12 @@ const StageDeals = memo(function StageDeals({
             key={deal.id}
             deal={deal}
             draggable={Boolean(onDealMove)}
+            selectionMode={selectionMode}
+            selected={selectedDealIds?.has(deal.id) ?? false}
             onView={onViewDeal}
             onRequestDeleteDeal={onRequestDeleteDeal}
+            onRequestTransfer={onRequestTransferDeal}
+            onToggleSelect={onToggleDeal}
           />
         ))
       ) : (
@@ -169,6 +177,13 @@ const StageColumn = memo(function StageColumn({
   onDealMove,
   onViewDeal,
   onRequestDeleteDeal,
+  onRequestTransferDeal,
+  selectionMode,
+  selectedDealIds,
+  selectedStageIds,
+  pendingStageIds,
+  onToggleDeal,
+  onSelectStage,
 }) {
   const { setNodeRef } = useDroppable({ id: stageDndId(stage.id), disabled: !onDealMove })
 
@@ -187,9 +202,29 @@ const StageColumn = memo(function StageColumn({
             </span>
             <h2 className="truncate text-sm font-semibold tracking-[-0.01em] text-[var(--ew-ink)]">{stage.name}</h2>
           </div>
-          <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#f7e8e0] px-2 text-xs font-semibold tabular-nums text-[var(--ew-ink)]" style={{ border: '1px solid rgba(255,255,255,0.95)', boxShadow: '3px 3px 8px rgba(221,194,178,0.42), -2px -2px 6px rgba(255,255,255,0.95), inset 2px 2px 4px rgba(255,255,255,0.9)' }} aria-label={`${total} deals`}>
-            {total}
-          </span>
+          <div className="flex shrink-0 items-center gap-2">
+            {selectionMode ? (
+              <button
+                type="button"
+                onClick={() => onSelectStage?.(stage.id)}
+                disabled={total === 0 || pendingStageIds?.has(stage.id)}
+                aria-pressed={selectedStageIds?.has(stage.id) ?? false}
+                aria-label={`${selectedStageIds?.has(stage.id) ? 'Deselect' : 'Select all'} deals in ${stage.name}`}
+                title={`${selectedStageIds?.has(stage.id) ? 'Deselect' : 'Select all'} deals in this stage`}
+                className="inline-flex h-7 items-center gap-1 rounded-xs border border-[var(--ew-line)] bg-white px-2 text-[11px] font-medium text-[var(--ew-ink)] transition-colors hover:border-[#cc785c] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {pendingStageIds?.has(stage.id) ? (
+                  <Loader size={0.55} />
+                ) : selectedStageIds?.has(stage.id) ? (
+                  <LuCheck className="h-3.5 w-3.5 text-[#b76c4f]" aria-hidden="true" />
+                ) : null}
+                {selectedStageIds?.has(stage.id) ? 'Selected' : 'Select all'}
+              </button>
+            ) : null}
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#f7e8e0] px-2 text-xs font-semibold tabular-nums text-[var(--ew-ink)]" style={{ border: '1px solid rgba(255,255,255,0.95)', boxShadow: '3px 3px 8px rgba(221,194,178,0.42), -2px -2px 6px rgba(255,255,255,0.95), inset 2px 2px 4px rgba(255,255,255,0.9)' }} aria-label={`${total} deals`}>
+              {total}
+            </span>
+          </div>
         </div>
         <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full" style={{ background: '#eadfd7', boxShadow: 'inset 2px 2px 4px rgba(27,26,24,0.08), inset -2px -2px 4px rgba(255,255,255,0.9)' }}>
           <div
@@ -210,6 +245,10 @@ const StageColumn = memo(function StageColumn({
           onDealMove={onDealMove}
           onViewDeal={onViewDeal}
           onRequestDeleteDeal={onRequestDeleteDeal}
+          onRequestTransferDeal={onRequestTransferDeal}
+          selectionMode={selectionMode}
+          selectedDealIds={selectedDealIds}
+          onToggleDeal={onToggleDeal}
         />
 </div>
     </section>
@@ -229,6 +268,13 @@ export default function KanbanBoard({
   onDealMove,
   onViewDeal,
   onRequestDeleteDeal,
+  onRequestTransferDeal,
+  selectionMode = false,
+  selectedDealIds = new Set(),
+  selectedStageIds = new Set(),
+  pendingStageIds = new Set(),
+  onToggleDeal,
+  onSelectStage,
   onCreatePipeline,
 }) {
   const [activeDeal, setActiveDeal] = useState(null)
@@ -398,6 +444,13 @@ export default function KanbanBoard({
                 onDealMove={onDealMove}
                 onViewDeal={onViewDeal}
                 onRequestDeleteDeal={onRequestDeleteDeal}
+                onRequestTransferDeal={onRequestTransferDeal}
+                selectionMode={selectionMode}
+                selectedDealIds={selectedDealIds}
+                selectedStageIds={selectedStageIds}
+                pendingStageIds={pendingStageIds}
+                onToggleDeal={onToggleDeal}
+                onSelectStage={onSelectStage}
               />
             )
           })}
