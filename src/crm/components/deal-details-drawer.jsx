@@ -18,11 +18,13 @@ import { MdKeyboardDoubleArrowRight } from 'react-icons/md'
 import DrawerBackdrop from '../../appcomponents/drawer-backdrop.jsx'
 import Alert from '../../appcomponents/alert.jsx'
 import Toast from '../../appcomponents/toast.jsx'
+import { useAuth } from '../../authetication/auth-context.js'
 import { updateClient } from '../../clients/api.js'
 import { buildClientPayload, MAX_CUSTOM_FIELDS } from '../../clients/client-form.js'
 import { assignCrmDeal, deleteCrmDeal, fetchCrmAssignees } from '../api.js'
 import DealHistory from './deal-history.jsx'
 import SlidingTabs from './sliding-tabs.jsx'
+import { isSuperRole } from '../utils.js'
 
 const TABS = [
   { id: 'details', label: 'Details' },
@@ -83,6 +85,10 @@ export default function DealDetailsDrawer({
   onDealUpdated,
   onDeleted,
 }) {
+  const { user } = useAuth()
+  const canManage = Boolean(pipeline?.canManage)
+  // Same rule as the server's client edit.
+  const canEditClient = isSuperRole(user?.role)
   const [visible, setVisible] = useState(false)
   const [tab, setTab] = useState('details')
   const [additionalOpen, setAdditionalOpen] = useState(false)
@@ -172,7 +178,7 @@ export default function DealDetailsDrawer({
   }, [open])
 
   useEffect(() => {
-    if (!open || !token || !pipeline?.id) {
+    if (!open || !token || !pipeline?.id || !canManage) {
       setAssignees([])
       setIsLoadingAssignees(false)
       setAssigneeLoadError('')
@@ -196,7 +202,7 @@ export default function DealDetailsDrawer({
     return () => {
       cancelled = true
     }
-  }, [open, token, pipeline?.id, assigneesReloadTick])
+  }, [open, token, pipeline?.id, canManage, assigneesReloadTick])
 
   const handleDelete = async () => {
     setIsDeleting(true)
@@ -629,6 +635,7 @@ export default function DealDetailsDrawer({
             ) : (
               <>
                 <div className="flex min-w-0 items-center gap-2">
+                  {canManage ? (
                   <div className="relative min-w-0" ref={assigneeMenuRef}>
                     <button
                       type="button"
@@ -713,18 +720,21 @@ export default function DealDetailsDrawer({
                       </p>
                     ) : null}
                   </div>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={startEditing}
-                    disabled={isDeleting}
-                    aria-label={`Edit ${client.name || 'client'}`}
-                    title="Edit client"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-50"
-                  >
-                    <LuPencil className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  {canEditClient ? (
+                    <button
+                      type="button"
+                      onClick={startEditing}
+                      disabled={isDeleting}
+                      aria-label={`Edit ${client.name || 'client'}`}
+                      title="Edit client"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-50"
+                    >
+                      <LuPencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => {

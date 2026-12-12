@@ -219,7 +219,7 @@ export default function DealTransferDrawer({
     [dealsPerStage, fixedDealIds.length, hasFixedSelection, selectedStageIds],
   )
   const targetPipelines = useMemo(
-    () => pipelines.filter((item) => item.id !== pipeline?.id && (item.stages?.length ?? 0) > 0),
+    () => pipelines.filter((item) => item.canManage && item.id !== pipeline?.id && (item.stages?.length ?? 0) > 0),
     [pipelines, pipeline],
   )
   const targetPipeline = targetPipelines.find((item) => String(item.id) === targetPipelineId) ?? null
@@ -593,7 +593,7 @@ export default function DealTransferDrawer({
                 <div className="mt-4">
                   <StepHeading title="Destination">
                     {mode === 'copy'
-                      ? `The deals stay in ${pipeline.name}; a copy is created in the pipeline you pick.`
+                      ? `The deals stay in ${pipeline.name} and are also added to the pipeline you pick.`
                       : `The deals leave ${pipeline.name} and move to the pipeline you pick.`}{' '}
                     Assignment follows the target pipeline’s rule.
                   </StepHeading>

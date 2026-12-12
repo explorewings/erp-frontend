@@ -1,9 +1,7 @@
 import { useCallback, useState } from 'react'
-import { useAuth } from '../../authetication/auth-context.js'
 import Loader from '../../appcomponents/loader.jsx'
 import ActivityThread from '../../clients/components/activity-thread.jsx'
 import { addCrmDealRemark, fetchCrmDealHistory } from '../api.js'
-import { isSuperRole } from '../utils.js'
 import InlineError from './inline-error.jsx'
 
 const MAX_REMARK_LENGTH = 2000
@@ -77,17 +75,9 @@ function RemarksAndTimeline({ token, dealId }) {
 }
 
 /**
- * History tab of the deal drawer. Super roles see every deal's history, other
- * users only that of deals assigned to them (the server enforces the same).
+ * History tab of the deal drawer. Whoever can open a deal can read its history
+ * (the server hides other people's deals entirely).
  */
 export default function DealHistory({ token, deal }) {
-  const { user } = useAuth()
-  if (!isSuperRole(user?.role) && deal.assignedUserId !== user?.id) {
-    return (
-      <p className="m-5 rounded-[10px] border border-dashed border-[var(--ew-line)] px-3 py-6 text-center text-sm text-[var(--ew-muted)]">
-        You can only see the history of deals assigned to you.
-      </p>
-    )
-  }
   return <RemarksAndTimeline token={token} dealId={deal.id} />
 }

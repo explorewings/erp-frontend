@@ -63,8 +63,9 @@ const writeCrmStorage = (key, value) => {
 
 /**
  * Actions tab cards. `scope: 'all'` cards apply to every pipeline and are
- * always shown; `scope: 'pipeline'` cards need a selected pipeline and show
- * its name as a tag.
+ * shown to everyone who can create one; `scope: 'pipeline'` cards need a selected pipeline and show
+ * its name as a tag. `managersOnly` cards are hidden from people who only work
+ * on their own deals.
  */
 const ACTIONS = [
   {
@@ -77,6 +78,7 @@ const ACTIONS = [
   {
     id: 'manage-stages',
     scope: 'pipeline',
+    managersOnly: true,
     title: 'Manage stages',
     description: 'Create, edit, or delete stages in the current pipeline.',
     Icon: LuLayers,
@@ -84,6 +86,7 @@ const ACTIONS = [
   {
     id: 'assign-users',
     scope: 'pipeline',
+    managersOnly: true,
     title: 'Assign users',
     description: 'Manage pipeline access and choose a deal assignment method.',
     Icon: LuUsers,
@@ -91,8 +94,9 @@ const ACTIONS = [
   {
     id: 'deal-transfer',
     scope: 'pipeline',
+    managersOnly: true,
     title: 'Deal transfer',
-    description: 'Move or copy deals between pipelines.',
+    description: 'Move deals to another pipeline, or add them to one more.',
     Icon: LuArrowRightLeft,
   },
   {
@@ -236,7 +240,21 @@ export default function Crm() {
     removeDeal,
     moveDeal,
   } = useCrmDeals(token, selectedPipeline?.id ?? null, searchQuery)
-  const canAddDeal = Boolean(selectedPipeline) && stages.length > 0
+  // The server decides who manages a pipeline (super roles and admins on it);
+  // everyone else sees and works on their own deals only.
+  const canManage = Boolean(selectedPipeline?.canManage)
+  const canCreatePipeline = isSuperRole(user?.role) || user?.role === 'admin'
+  const hasStages = Boolean(selectedPipeline) && stages.length > 0
+  const canAddDeal = hasStages && Boolean(selectedPipeline?.canAddDeals)
+  const addDealTitle = isSelectingDeals
+    ? 'Exit selection to add a deal'
+    : !hasStages
+      ? 'Select a pipeline with stages to add deals'
+      : canAddDeal
+        ? 'Add deal'
+        : 'Adding deals is off: this pipeline doesn’t assign new deals to the person who adds them'
+  const hasNoOwnDeals =
+    hasStages && !canManage && !isLoadingDeals && !dealsError && !searchQuery && deals.length === 0
 
   useEffect(() => {
     if (!bulkActionMenuOpen) return undefined
@@ -469,8 +487,7 @@ export default function Crm() {
     'manage-pipelines': () => setPipelineDrawerTab('manage'),
     'manage-stages': () => setIsStageDrawerOpen(true),
     'assign-users': () => setIsAssignUsersDrawerOpen(true),
-    // Transfer is super-roles only on the server until Settings → Permissions.
-    ...(isSuperRole(user?.role) ? { 'deal-transfer': () => setIsDealTransferOpen(true) } : {}),
+    'deal-transfer': () => setIsDealTransferOpen(true),
   }
 
   const handlePipelineDeleted = (pipelineId) => {
@@ -514,7 +531,7 @@ export default function Crm() {
                 onClick={() => setIsAddDealOpen(true)}
                 disabled={!canAddDeal || isSelectingDeals}
                 aria-label="Add deal"
-                title={isSelectingDeals ? 'Exit selection to add a deal' : canAddDeal ? 'Add deal' : 'Select a pipeline with stages to add deals'}
+                title={addDealTitle}
                 className={`${toolbarButton} h-9 min-h-9 w-9 disabled:cursor-not-allowed disabled:opacity-50`}
               >
                 <LuPlus className="h-4 w-4" />
@@ -547,7 +564,7 @@ export default function Crm() {
                     aria-label="Selected deal actions"
                     className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-[6px] border border-[var(--ew-line)] bg-[var(--ew-surface)] py-1 text-[var(--ew-ink)] shadow-[0_8px_24px_-8px_rgba(27,26,24,0.35)]"
                   >
-                    {isSuperRole(user?.role) ? (
+                    {canManage ? (
                       <>
                         <button
                           type="button"
@@ -676,6 +693,11 @@ export default function Crm() {
                     )}
                   </div>
                 )}
+                {hasNoOwnDeals ? (
+                  <p role="status" className="mx-auto mb-3 w-full max-w-6xl text-sm text-[var(--ew-muted)] md:px-4">
+                    No deals are assigned to you in this pipeline.
+                  </p>
+                ) : null}
                 {isLoadingDeals ? (
                   <div
                     className="flex min-h-[22rem] flex-1 items-center justify-center rounded-control border border-dashed bg-ground/60"
@@ -697,14 +719,14 @@ export default function Crm() {
                     onDealMove={dealsError || isSelectingDeals ? undefined : moveDeal}
                     onViewDeal={setDetailsDeal}
                     onRequestDeleteDeal={requestDeleteDeal}
-                    onRequestTransferDeal={isSuperRole(user?.role) ? requestSingleTransfer : undefined}
+                    onRequestTransferDeal={canManage ? requestSingleTransfer : undefined}
                     selectionMode={isSelectingDeals}
                     selectedDealIds={selectedDealIds}
                     selectedStageIds={selectedStageIds}
                     pendingStageIds={pendingStageIds}
                     onToggleDeal={toggleDealSelection}
                     onSelectStage={toggleStageSelection}
-                    onCreatePipeline={() => setPipelineDrawerTab('create')}
+                    onCreatePipeline={canCreatePipeline ? () => setPipelineDrawerTab('create') : undefined}
                   />
                 )}
               </>
@@ -717,7 +739,9 @@ export default function Crm() {
             aria-labelledby="crm-tab-actions"
             className="mx-auto grid w-full max-w-6xl flex-1 auto-rows-min grid-cols-1 gap-4 md:px-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {ACTIONS.filter((action) => action.scope === 'all' || selectedPipeline).map((action) => (
+            {ACTIONS.filter((action) =>
+              action.scope === 'all' ? canCreatePipeline : selectedPipeline && (canManage || !action.managersOnly),
+            ).map((action) => (
               <ActionCard
                 key={action.id}
                 action={action}
@@ -739,7 +763,14 @@ export default function Crm() {
           token={token}
           pipeline={selectedPipeline}
           onClose={() => setIsAddDealOpen(false)}
-          onCreated={addDeal}
+          onCreated={(deal) => {
+            addDeal(deal)
+            setSelectionMessage(
+              deal.existingClient
+                ? `${deal.client?.name || 'This person'} was already in your clients, so that client was used.`
+                : '',
+            )
+          }}
         />
         <DealDetailsDrawer
           open={Boolean(detailsDeal)}
@@ -758,14 +789,14 @@ export default function Crm() {
           }}
         />
         <ManageStageDrawer
-          open={isStageDrawerOpen && Boolean(selectedPipeline)}
+          open={isStageDrawerOpen && canManage}
           token={token}
           pipeline={selectedPipeline}
           onClose={() => setIsStageDrawerOpen(false)}
           onStagesChange={(pipelineId, nextStages) => updatePipeline(pipelineId, { stages: nextStages })}
         />
         <AssignUsersDrawer
-          open={isAssignUsersDrawerOpen && Boolean(selectedPipeline)}
+          open={isAssignUsersDrawerOpen && canManage}
           token={token}
           user={user}
           pipeline={selectedPipeline}
@@ -774,7 +805,7 @@ export default function Crm() {
           onRuleChange={(pipelineId, method) => updatePipeline(pipelineId, { dealAssignmentMethod: method })}
           onDealsChange={reloadDeals}
         />
-        {(isDealTransferOpen || transferRequest) && selectedPipeline ? (
+        {(isDealTransferOpen || transferRequest) && canManage ? (
           <DealTransferDrawer
             token={token}
             pipeline={selectedPipeline}

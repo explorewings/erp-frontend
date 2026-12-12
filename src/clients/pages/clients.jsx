@@ -773,12 +773,19 @@ export default function Clients() {
           open={importOpen}
           token={token}
           onClose={() => setImportOpen(false)}
-          onImported={({ name, importedRows }) => {
+          onImported={({ name, createdCount, duplicateCount }) => {
             setPage(1)
             setRefreshKey((current) => current + 1)
             setImportRefreshKey((current) => current + 1)
             setActiveTab('imports')
-            setToast({ message: `${importedRows} clients imported as "${name}"`, type: 'success' })
+            setToast({
+              message: `${createdCount} client${createdCount === 1 ? '' : 's'} imported as "${name}"${
+                duplicateCount
+                  ? `. ${duplicateCount} skipped: already in your clients or repeated in the file`
+                  : ''
+              }`,
+              type: 'success',
+            })
           }}
         />
         <ClientSearchModal
@@ -840,7 +847,7 @@ export default function Clients() {
       <Alert
         open={!!clientToDelete}
         title="Delete client?"
-        description={`This will permanently delete ${clientToDelete?.name || 'this client'} and cannot be undone.`}
+        description={`This will permanently delete ${clientToDelete?.name || 'this client'}, with their deals in every pipeline and their history. This cannot be undone.`}
         confirmLabel="Delete"
         isConfirming={isDeleting}
         onConfirm={handleDeleteClient}
@@ -851,7 +858,7 @@ export default function Clients() {
       <Alert
         open={!!importToDelete}
         title="Delete client import?"
-        description={`This will permanently delete "${importToDelete?.name || 'this import'}" and all clients created from it. This cannot be undone.`}
+        description={`This will permanently delete "${importToDelete?.name || 'this import'}" and all clients created from it, with their deals in every pipeline and their history. This cannot be undone.`}
         confirmLabel="Delete import"
         onConfirm={handleDeleteImport}
         onCancel={() => setImportToDelete(null)}

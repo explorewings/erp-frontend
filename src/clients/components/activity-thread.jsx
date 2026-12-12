@@ -16,6 +16,7 @@ const METHOD_NOTES = {
 const REASON_NOTES = {
   access_removed: 'lost access to the pipeline',
   user_deleted: 'user deleted',
+  user_deactivated: 'user deactivated',
 }
 
 /** "Sales (New)", or just the pipeline when the stage was not recorded. */
