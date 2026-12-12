@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { loginRequest } from './api.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { loginRequest, UNAUTHORIZED_EVENT } from './api.js'
 import { AuthContext } from './auth-context.js'
 import { fetchMyAccess } from '../settings/api.js'
 
@@ -10,6 +10,11 @@ const STORAGE_KEY = 'ew.erp.session'
 // brief network blip) self-heal on the next focus/interval without the user
 // seeing a full outage screen.
 const UNREACHABLE_THRESHOLD = 2
+
+// Access is re-checked every minute while the API answers, and every 10
+// seconds after a network failure so the console recovers quickly.
+const REFRESH_MS = 60_000
+const OUTAGE_PROBE_MS = 10_000
 
 function readStoredSession() {
   try {
@@ -26,7 +31,7 @@ export function AuthProvider({ children }) {
   const [menuAccessLoading, setMenuAccessLoading] = useState(true)
   const [sessionExpired, setSessionExpired] = useState(false)
   const [backendUnreachable, setBackendUnreachable] = useState(false)
-  const networkFailures = { current: 0 }
+  const networkFailures = useRef(0)
 
   useEffect(() => {
     if (session) localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
@@ -39,6 +44,8 @@ export function AuthProvider({ children }) {
     setMenuAccessLoading(true)
     try {
       const access = await fetchMyAccess(token)
+      networkFailures.current = 0
+      setBackendUnreachable(false)
       setSession((current) => (
         current?.token === token
           ? {
@@ -89,6 +96,7 @@ export function AuthProvider({ children }) {
     }
 
     let cancelled = false
+    let timer
     const load = async () => {
       try {
         const access = await fetchMyAccess(token)
@@ -129,7 +137,11 @@ export function AuthProvider({ children }) {
           setAccessRefreshError(error?.message || 'Unable to refresh menu access.')
         }
       } finally {
-        if (!cancelled) setMenuAccessLoading(false)
+        if (!cancelled) {
+          setMenuAccessLoading(false)
+          window.clearTimeout(timer)
+          timer = window.setTimeout(load, networkFailures.current > 0 ? OUTAGE_PROBE_MS : REFRESH_MS)
+        }
       }
     }
 
@@ -137,16 +149,14 @@ export function AuthProvider({ children }) {
     // grants so users are not bounced to the no-access screen.
     if (!Array.isArray(session?.grantedMenus)) setMenuAccessLoading(true)
     void load()
-    // While the backend is down, probe aggressively so the console recovers
-    // as soon as it answers (the 60s interval is too slow to feel automatic);
-    // the focus listener still catches window switches.
     const refreshOnFocus = () => void load()
-    const refreshInterval = window.setInterval(refreshOnFocus, 10_000)
     window.addEventListener('focus', refreshOnFocus)
+    window.addEventListener(UNAUTHORIZED_EVENT, refreshOnFocus)
     return () => {
       cancelled = true
-      window.clearInterval(refreshInterval)
+      window.clearTimeout(timer)
       window.removeEventListener('focus', refreshOnFocus)
+      window.removeEventListener(UNAUTHORIZED_EVENT, refreshOnFocus)
     }
   }, [session?.token])
 

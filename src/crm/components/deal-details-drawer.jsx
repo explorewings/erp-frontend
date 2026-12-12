@@ -21,6 +21,13 @@ import Toast from '../../appcomponents/toast.jsx'
 import { updateClient } from '../../clients/api.js'
 import { buildClientPayload, MAX_CUSTOM_FIELDS } from '../../clients/client-form.js'
 import { assignCrmDeal, deleteCrmDeal, fetchCrmAssignees } from '../api.js'
+import DealHistory from './deal-history.jsx'
+import SlidingTabs from './sliding-tabs.jsx'
+
+const TABS = [
+  { id: 'details', label: 'Details' },
+  { id: 'history', label: 'History' },
+]
 
 const slideEase = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -77,6 +84,7 @@ export default function DealDetailsDrawer({
   onDeleted,
 }) {
   const [visible, setVisible] = useState(false)
+  const [tab, setTab] = useState('details')
   const [additionalOpen, setAdditionalOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState({ name: '', email: '', phoneNumber: '' })
@@ -102,6 +110,7 @@ export default function DealDetailsDrawer({
   }, [onClose])
 
   const requestClose = () => {
+    if (isEditing) setTab('details') // show the unsaved edit that keeps the drawer open
     if (isEditing || isSaving || isDeleting) return
     if (window.history.state?.overlay) {
       window.history.back()
@@ -114,6 +123,7 @@ export default function DealDetailsDrawer({
 
   useEffect(() => {
     if (open) {
+      setTab('details')
       setAdditionalOpen(false)
       setIsEditing(false)
       setIsDeleteOpen(false)
@@ -295,7 +305,7 @@ export default function DealDetailsDrawer({
     <>
       <DrawerBackdrop />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-[var(--md-ease,0.16,1,0.3,1)] sm:w-[26rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-[var(--md-ease,0.16,1,0.3,1)] sm:w-[26rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ transitionTimingFunction: slideEase }}
@@ -307,9 +317,19 @@ export default function DealDetailsDrawer({
           className="flex h-full w-full flex-col border-l border-[var(--ew-line)] bg-[var(--ew-surface)] shadow-panel"
         >
           <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--ew-line)] px-5">
-            <h2 id="deal-details-title" className="text-sm font-semibold text-[var(--ew-ink)]">
-              Deal details
+            <h2 id="deal-details-title" className="sr-only">
+              {client.name ? `Deal: ${client.name}` : 'Deal'}
             </h2>
+            <SlidingTabs
+              tabs={TABS}
+              activeTab={tab}
+              onChange={(next) => {
+                setIsAssigneeMenuOpen(false)
+                setTab(next)
+              }}
+              ariaLabel="Deal views"
+              idPrefix="deal-details"
+            />
             <button
               type="button"
               onClick={requestClose}
@@ -320,7 +340,23 @@ export default function DealDetailsDrawer({
             </button>
           </header>
 
-          <form className="flex min-h-0 flex-1 flex-col" onSubmit={saveClientChanges}>
+          {tab === 'history' ? (
+            <div
+              id="deal-details-panel-history"
+              role="tabpanel"
+              aria-labelledby="deal-details-tab-history"
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <DealHistory key={deal.id} token={token} deal={deal} />
+            </div>
+          ) : (
+          <form
+            id="deal-details-panel-details"
+            role="tabpanel"
+            aria-labelledby="deal-details-tab-details"
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={saveClientChanges}
+          >
           <div className="min-h-0 flex-1 overflow-y-auto">
             <section className="px-5 py-5">
               <div className="flex justify-end">
@@ -706,6 +742,7 @@ export default function DealDetailsDrawer({
             )}
           </footer>
           </form>
+          )}
         </aside>
       </div>
       <Alert

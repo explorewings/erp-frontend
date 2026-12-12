@@ -322,3 +322,21 @@ export async function transferCrmDeal(
   })
   return readResponse(response, 'Unable to transfer deal.')
 }
+
+/** A deal's history, latest first, 20 per page. */
+export async function fetchCrmDealHistory(token, dealId, page = 1) {
+  const response = await fetch(`${API_BASE_URL}/crm/deals/${dealId}/history?page=${page}`, {
+    headers: authHeaders(token),
+  })
+  return readResponse(response, 'Unable to load the deal history.')
+}
+
+/** Adds a remark to a deal; returns the first page of its refreshed history. */
+export async function addCrmDealRemark(token, dealId, text) {
+  const response = await fetch(`${API_BASE_URL}/crm/deals/${dealId}/remarks`, {
+    method: 'POST',
+    headers: authHeaders(token, true),
+    body: JSON.stringify({ text }),
+  })
+  return readResponse(response, 'Unable to add the remark.')
+}

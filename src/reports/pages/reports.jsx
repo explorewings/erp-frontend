@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { LuFileText, LuLink2, LuPlus } from 'react-icons/lu'
 import { useAuth } from '../../authetication/auth-context.js'
 import Loader from '../../appcomponents/loader.jsx'
+import PageBar from '../../appcomponents/page-bar.jsx'
 import Toast from '../../appcomponents/toast.jsx'
 import { createReport, deleteReport, fetchReport, fetchReportSettings, fetchReports, updateReport } from '../api.js'
 import ReportDateFilter from '../components/report-date-filter.jsx'
@@ -238,9 +239,9 @@ export default function Reports() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-6">
-      {formReport === undefined && canSubmit ? (
-        <div className="flex items-center justify-end gap-2">
+    <section className="mx-auto w-full max-w-5xl space-y-3">
+      {canSubmit ? (
+        <PageBar pinned className="justify-end max-sm:gap-1.5">
           {isElevated ? (
             <ReportUserFilter
               value={selectedUser}
@@ -271,7 +272,7 @@ export default function Reports() {
             <span className="sr-only sm:not-sr-only">New report</span>
           </button>
           {isElevated ? <ReportSettingsMenu token={token} onSaved={(result) => setOffDays(Array.isArray(result?.skipDays) ? result.skipDays : [])} /> : null}
-        </div>
+        </PageBar>
       ) : null}
 
       {error ? (

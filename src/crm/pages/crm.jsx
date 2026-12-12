@@ -339,6 +339,27 @@ export default function Crm() {
     }
   }
 
+  /**
+   * Catches up after a bulk action that stopped midway: reloads the board and
+   * drops deals that are no longer in this pipeline from the selection.
+   */
+  const syncAfterInterruption = async (goneIds) => {
+    reloadDeals()
+    if (!selectedPipeline || selectedDealIds.size === 0) return
+    const keepSelected = (keep) => setSelectedDealIds((current) => new Set([...current].filter(keep)))
+    const gone = new Set(goneIds)
+    keepSelected((id) => !gone.has(id))
+    const generation = selectionGenerationRef.current
+    try {
+      const { ids = [] } = await fetchCrmDealIds(token, selectedPipeline.id, stages.map((stage) => stage.id))
+      if (generation !== selectionGenerationRef.current) return
+      const existing = new Set(ids)
+      keepSelected((id) => existing.has(id))
+    } catch {
+      // Still offline: the board shows its own error with Retry.
+    }
+  }
+
   const requestSingleTransfer = useCallback((deal, mode) => {
     setTransferRequest({ singleDeal: deal, mode })
     setIsDealTransferOpen(false)
@@ -414,6 +435,8 @@ export default function Crm() {
 
   const cancelBulkDelete = () => {
     if (isDeletingBulk) return
+    const run = bulkDeleteRunRef.current
+    if (run) void syncAfterInterruption(run.ids.slice(0, run.offset))
     setIsBulkDeleteOpen(false)
     setBulkDeleteError('')
     bulkDeleteRunRef.current = null
@@ -763,6 +786,7 @@ export default function Crm() {
               setIsDealTransferOpen(false)
               setTransferRequest(null)
             }}
+            onInterrupted={syncAfterInterruption}
             onTransferred={() => {
               // The source board loses moved deals and the target gains copies.
               reloadDeals()

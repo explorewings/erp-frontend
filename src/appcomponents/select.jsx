@@ -32,11 +32,11 @@ export default function Select({ value, onChange, options = [], placeholder = 'S
         aria-expanded={open}
         aria-label={placeholder || 'Filter'}
         className={`flex items-center justify-center rounded-xs border outline-none transition-colors focus:border-accent focus:ring-4 focus:ring-accent/15 ${
-          iconOnly ? 'h-8 w-8 sm:h-10 sm:w-10' : 'w-full gap-2 px-3.5 py-2.5 text-body-sm text-[var(--ew-ink)]'
+          iconOnly ? 'h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10' : 'w-full gap-2 px-3.5 py-2.5 text-body-sm text-[var(--ew-ink)]'
         }`}
         style={{ borderColor: 'transparent', background: '#cc785c' }}
       >
-        <LuFilter className="h-4 w-4 shrink-0 text-white" />
+        <LuFilter className={`${iconOnly ? 'h-3.5 w-3.5 sm:h-4 sm:w-4' : 'h-4 w-4'} shrink-0 text-white`} />
         {!iconOnly && (
           <span className="truncate">{selected?.label ?? placeholder}</span>
         )}

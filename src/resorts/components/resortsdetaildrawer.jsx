@@ -191,7 +191,7 @@ export default function ResortsDetailDrawer({
   return createPortal(
     <>
       <DrawerBackdrop />
-      <div className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${visible ? 'translate-x-0' : 'translate-x-full'}`}>
+      <div className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${visible ? 'translate-x-0' : 'translate-x-full'}`}>
       <aside className="flex h-full w-full flex-col border-l border-[var(--ew-line)] bg-[var(--ew-surface)] shadow-panel" role="dialog" aria-modal="true" aria-labelledby="resort-details-title">
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--ew-line)] px-4">
           <h2 id="resort-details-title" className="text-title text-[var(--ew-ink)]">{isEditing ? 'Edit resort' : 'Resort details'}</h2>

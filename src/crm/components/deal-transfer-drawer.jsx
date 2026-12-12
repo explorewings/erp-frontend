@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { LuArrowRightLeft, LuCheck, LuInfo, LuX } from 'react-icons/lu'
 import DrawerBackdrop from '../../appcomponents/drawer-backdrop.jsx'
@@ -124,7 +124,9 @@ const summariseSkipped = (items) => {
 
 /**
  * Deal transfer drawer supports stage-selected bulk transfers and direct
- * single-deal transfers. Bulk requests are sent in chunks of 100.
+ * single-deal transfers. Bulk requests are sent in chunks of 100; a run that
+ * stops midway continues from the chunk that failed. Closing after a failure
+ * calls `onInterrupted(movedIds)` so the page can catch up with the server.
  */
 export default function DealTransferDrawer({
   token,
@@ -135,6 +137,7 @@ export default function DealTransferDrawer({
   initialMode = 'copy',
   onClose,
   onTransferred,
+  onInterrupted,
 }) {
   const hasFixedSelection = Array.isArray(selectedDealIds) || Boolean(singleDeal)
   const fixedDealIds = singleDeal ? [singleDeal.id] : (selectedDealIds ?? [])
@@ -150,6 +153,11 @@ export default function DealTransferDrawer({
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
   const runningRef = useRef(false)
+  // A bulk run that stopped partway; the destination is locked until it finishes.
+  const runRef = useRef(null)
+  const [isInterrupted, setIsInterrupted] = useState(false)
+  const needsSyncRef = useRef(false)
+  const isDestinationLocked = isRunning || isInterrupted
   // Deals per stage come from the server: the board only holds the loaded pages.
   const [stageCounts, setStageCounts] = useState(() => new Map())
   const [countsError, setCountsError] = useState('')
@@ -184,13 +192,22 @@ export default function DealTransferDrawer({
     return () => cancelAnimationFrame(frame)
   }, [])
 
+  const close = useCallback(() => {
+    if (runningRef.current) return
+    if (needsSyncRef.current) {
+      needsSyncRef.current = false
+      onInterrupted?.(runRef.current?.movedIds ?? [])
+    }
+    onClose?.()
+  }, [onClose, onInterrupted])
+
   useEffect(() => {
     const handleKey = (event) => {
-      if (event.key === 'Escape' && !event.defaultPrevented && !runningRef.current) onClose?.()
+      if (event.key === 'Escape' && !event.defaultPrevented) close()
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [onClose])
+  }, [close])
 
   const stages = useMemo(() => sortStages(pipeline?.stages), [pipeline])
   const dealsPerStage = stageCounts
@@ -254,54 +271,103 @@ export default function DealTransferDrawer({
     setTargetStageId(firstStage ? String(firstStage.id) : '')
   }
 
-  const submit = async () => {
-    if (runningRef.current || !targetPipeline || selectedDealCount === 0) return
-    const totals = { transferred: 0, unassigned: 0, missing: 0, skipped: [] }
-    setError('')
-    setResult(null)
-    setProgress({ done: 0, total: selectedDealCount })
-    runningRef.current = true
-    setIsRunning(true)
-    try {
-      // Every deal in the chosen stages, not just the cards loaded on the board.
-      if (singleDeal) {
-        const response = await transferCrmDeal(token, singleDeal.id, {
-          mode,
-          targetPipelineId: targetPipeline.id,
-          targetStageId: targetStageId ? Number(targetStageId) : undefined,
-        })
-        setProgress({ done: 1, total: 1 })
-        setResult({
-          transferred: 1,
-          unassigned: response.deal?.assignedUserId ? 0 : 1,
-          missing: 0,
-          skipped: [],
-        })
-        onTransferred?.()
-        return
-      }
+  /**
+   * After a lost response the first waiting chunk may already have moved. Each
+   * chunk is all-or-nothing, so its deals that left this pipeline did move:
+   * count them and send only the rest.
+   */
+  const settleUnconfirmedMove = async (run) => {
+    const { ids = [] } = await fetchCrmDealIds(token, pipeline.id, stages.map((stage) => stage.id))
+    const stillHere = new Set(ids)
+    const landed = run.queue.slice(0, CHUNK_SIZE).filter((id) => !stillHere.has(id))
+    const isLanded = new Set(landed)
+    run.queue = run.queue.filter((id) => !isLanded.has(id))
+    run.done += landed.length
+    run.movedIds.push(...landed)
+    run.totals.transferred += landed.length
+    if (!['round_robin', 'single_user'].includes(targetPipeline.dealAssignmentMethod)) {
+      run.totals.unassigned += landed.length
+    }
+    run.unconfirmed = false
+  }
 
+  const submitSingle = async () => {
+    const response = await transferCrmDeal(token, singleDeal.id, {
+      mode,
+      targetPipelineId: targetPipeline.id,
+      targetStageId: targetStageId ? Number(targetStageId) : undefined,
+    })
+    setProgress({ done: 1, total: 1 })
+    return { transferred: 1, unassigned: response.deal?.assignedUserId ? 0 : 1, missing: 0, skipped: [] }
+  }
+
+  /** Sends the deals in chunks; after a failure, the next call continues the same run. */
+  const submitBulk = async () => {
+    if (!runRef.current) {
+      // Every deal in the chosen stages, not just the cards loaded on the board.
       const { ids = [] } = hasFixedSelection
         ? { ids: fixedDealIds }
         : await fetchCrmDealIds(token, pipeline.id, [...selectedStageIds])
-      setProgress({ done: 0, total: ids.length })
-      for (let offset = 0; offset < ids.length; offset += CHUNK_SIZE) {
-        const chunk = ids.slice(offset, offset + CHUNK_SIZE)
-        const response = await transferCrmDeals(token, {
+      runRef.current = {
+        queue: ids,
+        done: 0,
+        movedIds: [],
+        unconfirmed: false,
+        totals: { transferred: 0, unassigned: 0, missing: 0, skipped: [] },
+      }
+    }
+    const run = runRef.current
+    const total = run.done + run.queue.length
+    if (run.unconfirmed && mode === 'move') await settleUnconfirmedMove(run)
+    setProgress({ done: run.done, total })
+    while (run.queue.length > 0) {
+      const chunk = run.queue.slice(0, CHUNK_SIZE)
+      let response
+      try {
+        response = await transferCrmDeals(token, {
           mode,
           dealIds: chunk,
           targetPipelineId: targetPipeline.id,
           targetStageId: targetStageId ? Number(targetStageId) : undefined,
         })
-        totals.transferred += response.counts?.movedCount ?? response.counts?.copiedCount ?? 0
-        totals.unassigned += response.unassignedCount ?? 0
-        totals.missing += response.missingCount ?? 0
-        totals.skipped.push(...(response.skippedDuplicates ?? []))
-        setProgress({ done: offset + chunk.length, total: ids.length })
+      } catch (err) {
+        // A 4xx means the server refused the chunk; anything else may have been saved.
+        run.unconfirmed = !(err?.status >= 400 && err.status < 500)
+        throw err
       }
+      run.unconfirmed = false
+      run.queue = run.queue.slice(chunk.length)
+      run.done += chunk.length
+      if (mode === 'move') run.movedIds.push(...(response.deals ?? []).map((deal) => deal.id))
+      run.totals.transferred += response.counts?.movedCount ?? response.counts?.copiedCount ?? 0
+      run.totals.unassigned += response.unassignedCount ?? 0
+      run.totals.missing += response.missingCount ?? 0
+      run.totals.skipped.push(...(response.skippedDuplicates ?? []))
+      setProgress({ done: run.done, total })
+    }
+    return run.totals
+  }
+
+  const submit = async () => {
+    if (runningRef.current || !targetPipeline || selectedDealCount === 0) return
+    setError('')
+    setResult(null)
+    if (!runRef.current) setProgress({ done: 0, total: selectedDealCount })
+    runningRef.current = true
+    setIsRunning(true)
+    try {
+      const totals = singleDeal ? await submitSingle() : await submitBulk()
+      runRef.current = null
+      needsSyncRef.current = false
+      setIsInterrupted(false)
       setResult(totals)
       onTransferred?.()
     } catch (err) {
+      const run = runRef.current
+      // Nothing was sent or saved: forget the run so the destination can change.
+      if (run && run.done === 0 && !run.unconfirmed) runRef.current = null
+      needsSyncRef.current = Boolean(singleDeal || runRef.current)
+      setIsInterrupted(Boolean(runRef.current))
       setError(err?.message || 'Unable to transfer deals.')
     } finally {
       runningRef.current = false
@@ -309,9 +375,12 @@ export default function DealTransferDrawer({
     }
   }
 
-  const close = () => {
-    if (!runningRef.current) onClose?.()
-  }
+  // With the deals already chosen on the board, the destination is the first step.
+  const isFirstStep = step === 1 || hasFixedSelection
+  const submitVerb = mode === 'copy' ? 'Add' : 'Move'
+  const submitLabel = isInterrupted
+    ? `${submitVerb} remaining ${plural(progress.total - progress.done, 'deal')}`
+    : `${submitVerb} ${plural(selectedDealCount, 'deal')}`
 
   const footerSummary = result
     ? ''
@@ -323,7 +392,7 @@ export default function DealTransferDrawer({
     <>
       <DrawerBackdrop />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -510,7 +579,10 @@ export default function DealTransferDrawer({
             ) : null}
 
             {!result && step === 3 ? (
-              <div>
+              <fieldset
+                disabled={isDestinationLocked}
+                className={`min-w-0 ${isDestinationLocked ? 'opacity-60' : ''}`}
+              >
                 <SlidingTabs
                   tabs={MODE_TABS}
                   activeTab={mode}
@@ -598,7 +670,7 @@ export default function DealTransferDrawer({
                     </li>
                   ) : null}
                 </ul>
-              </div>
+              </fieldset>
             ) : null}
 
             {!result && (isRunning || error) ? (
@@ -624,7 +696,9 @@ export default function DealTransferDrawer({
                     ? `Transferring ${progress.done} of ${progress.total} deals...`
                     : progress.done > 0
                       ? `Stopped after ${plural(progress.done, 'deal')}.`
-                      : 'Nothing was transferred.'}
+                      : isInterrupted
+                        ? 'The server didn’t confirm the first deals. Try again to continue safely.'
+                        : 'Nothing was transferred.'}
                 </p>
                 <InlineError className="mt-2">{error}</InlineError>
               </div>
@@ -642,11 +716,11 @@ export default function DealTransferDrawer({
                 <>
                   <button
                     type="button"
-                    onClick={() => (step === 1 ? close() : setStep(step - 1))}
-                    disabled={isRunning}
+                    onClick={() => (isFirstStep ? close() : setStep(step - 1))}
+                    disabled={isRunning || (isInterrupted && !isFirstStep)}
                     className={secondaryButton}
                   >
-                    {step === 1 ? 'Cancel' : 'Back'}
+                    {isFirstStep ? 'Cancel' : 'Back'}
                   </button>
                   {step < 3 ? (
                     <button
@@ -667,7 +741,7 @@ export default function DealTransferDrawer({
                       className={primaryButton}
                     >
                       {isRunning ? <Loader size={0.6} /> : null}
-                      {isRunning ? 'Working...' : `${mode === 'copy' ? 'Add' : 'Move'} ${plural(selectedDealCount, 'deal')}`}
+                      {isRunning ? 'Working...' : submitLabel}
                     </button>
                   )}
                 </>
