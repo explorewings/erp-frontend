@@ -264,7 +264,7 @@ A soft, restrained corner language in five documented steps, with `6px` (`xs`) a
 - A route change replays one authored entrance on the content (`ew-rise`, 0.62s, ease-out) — a single moment, not a per-section effect — and the file honours `prefers-reduced-motion`.
 
 ### Page Bar
-- List pages (Clients, Packages, Resorts, Reports) put their tabs and actions in the shared `PageBar`. Below `md` it is a full-width white strip directly under the topbar, separated by the topbar's line, and it stays in place while the list scrolls. From `md` up it is a plain row; on Reports it stays in place there too.
+- List pages (Clients, Packages, Resorts, Reports) and Settings put their tabs and actions in the shared `PageBar`. Below `md` it is a full-width white strip directly under the topbar, separated by the topbar's line, and it stays in place while the list scrolls. From `md` up it is a plain row; on Reports it stays in place there too.
 - Action buttons in it are `32px` square below `sm`, `36px` from `sm` and `40px` from `md`.
 - Segmented tabs use the shared `SlidingTabs` at one size everywhere, drawers included: `32px` tall below `sm`, `42px` from `sm`, with a `5px` highlight radius inside the `8px` container.
 
