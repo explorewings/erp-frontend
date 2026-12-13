@@ -21,6 +21,9 @@ import Toast from '../../appcomponents/toast.jsx'
 import { updateClient } from '../../clients/api.js'
 import { buildClientPayload, MAX_CUSTOM_FIELDS } from '../../clients/client-form.js'
 import { assignCrmDeal, deleteCrmDeal, fetchCrmAssignees } from '../api.js'
+import { useAuth } from '../../authetication/auth-context.js'
+import DealBookings from '../../bookings/components/deal-bookings.jsx'
+import { hasOpenDrawers } from '../../components/drawer-back.js'
 
 const slideEase = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -90,6 +93,7 @@ export default function DealDetailsDrawer({
   const [isAssigning, setIsAssigning] = useState(false)
   const [assignmentError, setAssignmentError] = useState('')
   const [assignmentToast, setAssignmentToast] = useState(null)
+  const { user, canAccess } = useAuth()
   const [isAssigneeMenuOpen, setIsAssigneeMenuOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -134,7 +138,8 @@ export default function DealDetailsDrawer({
         setIsAssigneeMenuOpen(false)
         return
       }
-      if (event.key === 'Escape' && !isEditing && !isDeleteOpen && !isDeleting) {
+      // A booking drawer/popup opened from this deal handles its own Escape.
+      if (event.key === 'Escape' && !isEditing && !isDeleteOpen && !isDeleting && !hasOpenDrawers()) {
         requestCloseRef.current()
       }
     }
@@ -154,6 +159,8 @@ export default function DealDetailsDrawer({
   useEffect(() => {
     if (!open) return undefined
     const onPopState = () => {
+      // Back landed on this deal's own entry: a booking opened above it closed.
+      if (window.history.state?.overlay) return
       onCloseRef.current?.()
     }
     window.history.pushState({ overlay: true }, '', window.location.href)
@@ -566,6 +573,20 @@ export default function DealDetailsDrawer({
                 </div>
               </dl>
             </section>
+
+            {canAccess('menu:bookings') && !isEditing ? (
+              <>
+                <hr className="mx-5 border-t border-[var(--ew-line)]" />
+                <DealBookings
+                  key={deal.id}
+                  token={token}
+                  user={user}
+                  deal={deal}
+                  pipeline={pipeline}
+                  notify={(message, type = 'success') => setAssignmentToast({ message, type })}
+                />
+              </>
+            ) : null}
           </div>
 
           <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--ew-line)] px-5 py-3">

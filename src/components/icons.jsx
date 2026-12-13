@@ -5,6 +5,7 @@ import {
   LuClipboardList,
   LuEye,
   LuEyeOff,
+  LuLuggage,
   LuLogOut,
   LuMenu,
   LuPanelLeft,
@@ -50,6 +51,10 @@ export function ClientsIcon(props) {
 
 export function CrmIcon(props) {
   return <FaChartBar {...solid} {...props} />
+}
+
+export function BookingsIcon(props) {
+  return <LuLuggage {...outline} {...props} />
 }
 
 export function ReportsIcon(props) {

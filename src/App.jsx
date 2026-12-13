@@ -12,6 +12,7 @@ import Clients from './clients/pages/clients.jsx'
 import Crm from './crm/pages/crm.jsx'
 import Settings from './settings/pages/settings.jsx'
 import Reports from './reports/pages/reports.jsx'
+import Bookings from './bookings/pages/bookings.jsx'
 
 function RequireAuth({ children }) {
   const { isAuthenticated, sessionExpired } = useAuth()
@@ -104,6 +105,7 @@ export default function App() {
             <Route path="reports" element={<RequireMenuAccess menuKey="menu:reports"><Reports /></RequireMenuAccess>} />
             <Route path="clients" element={<RequireMenuAccess menuKey="menu:clients"><Clients /></RequireMenuAccess>} />
             <Route path="crm" element={<RequireMenuAccess menuKey="menu:crm"><Crm /></RequireMenuAccess>} />
+            <Route path="bookings" element={<RequireMenuAccess menuKey="menu:bookings"><Bookings /></RequireMenuAccess>} />
             <Route path="settings" element={<RequireSuperadmin><RequireMenuAccess menuKey="menu:settings"><Settings /></RequireMenuAccess></RequireSuperadmin>} />
           </Route>
           <Route path="/" element={<Navigate to="/erp" replace />} />

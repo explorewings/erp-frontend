@@ -84,6 +84,8 @@ export function creatableTypes(viewer) {
     meeting: true,
     announcement: isSuperRole(role) || isAdminRole(role),
     followup: false,
+    // Booking events come only from the Bookings page (docs/booking-plan.md B9).
+    booking: false,
   }
 }
 

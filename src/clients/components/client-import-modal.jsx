@@ -8,6 +8,7 @@ import {
   createClientImport,
   failClientImport,
 } from '../api.js'
+import Dropdown from '../../appcomponents/dropdown.jsx'
 
 const STEP_CONTENT = [
   {
@@ -547,26 +548,21 @@ export default function ClientImportModal({ open, token, onClose, onImported }) 
                         {sample ? `Example: ${sample}` : field.key === 'name' ? 'Required' : 'Optional; map Email or Phone'}
                       </span>
                     </span>
-                    <select
+                    <Dropdown
                       value={selectedSource}
-                      onChange={(event) =>
-                        setMappings((current) => ({ ...current, [field.key]: event.target.value }))
-                      }
+                      onChange={(next) => setMappings((current) => ({ ...current, [field.key]: next }))}
                       className={fieldClass}
                       style={fieldStyle}
-                      aria-label={`Choose a column for ${field.label}`}
-                    >
-                      <option value="">Do not map</option>
-                      {selectedHeaders.map((header) => (
-                        <option
-                          key={header.index}
-                          value={String(header.index)}
-                          disabled={usedByAnotherField.has(String(header.index))}
-                        >
-                          {header.label}
-                        </option>
-                      ))}
-                    </select>
+                      ariaLabel={`Choose a column for ${field.label}`}
+                      options={[
+                        { value: '', label: 'Do not map' },
+                        ...selectedHeaders.map((header) => ({
+                          value: String(header.index),
+                          label: header.label,
+                          disabled: usedByAnotherField.has(String(header.index)),
+                        })),
+                      ]}
+                    />
                   </label>
                 )
               })}

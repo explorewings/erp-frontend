@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { LuPlus } from 'react-icons/lu'
 import { EVENT_TYPES } from '../lib/event-meta.js'
 
-const ITEMS = ['task', 'meeting', 'announcement', 'followup']
+const ITEMS = ['task', 'meeting', 'announcement', 'followup', 'booking']
 const NOTES = {
   announcement: 'Admins and superadmins only',
   followup: 'Available once CRM follow-ups are set up',
+  booking: 'Bookings can be created under the bookings page for now.',
 }
 
 /** "Add event" button with a menu of the event types the viewer may create.

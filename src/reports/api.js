@@ -71,3 +71,10 @@ export async function updateReportSettings(token, settings) {
   })
   return readResponse(response, 'Unable to save report settings.')
 }
+
+/** Superadmin team view: expected people and their reports for each day in [from, to] (max 31 days). */
+export async function fetchTeamReports(token, from, to) {
+  const query = new URLSearchParams({ from, to })
+  const response = await fetch(`${API_BASE_URL}/reports/team?${query}`, { headers: headers(token) })
+  return readResponse(response, 'Unable to load the team reports.')
+}

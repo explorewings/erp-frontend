@@ -27,7 +27,12 @@ function formatDateTime(value) {
 
 /* ---- History tab: thread from client_activity_log (mirrors calendar event History) ---- */
 
-const ACTION_LABELS = { created: 'Added client', updated: 'Edited client', added_to_pipeline: 'Added to pipeline' }
+const ACTION_LABELS = {
+  created: 'Added client',
+  updated: 'Edited client',
+  added_to_pipeline: 'Added to pipeline',
+  booking_created: 'Booking created',
+}
 
 function labelFor(entry) {
   return ACTION_LABELS[entry.action] ?? entry.action
@@ -38,7 +43,12 @@ function sourceLine(entry) {
   if (entry.action === 'added_to_pipeline') {
     return meta.pipelineName ? `Added to pipeline "${meta.pipelineName}"` : 'Added to a pipeline'
   }
+  if (entry.action === 'booking_created') {
+    const what = [meta.bookingNumber, meta.tripTitle].filter(Boolean).join(' · ')
+    return meta.pipelineName ? `${what} from CRM deal in "${meta.pipelineName}"` : what || null
+  }
   if (entry.action === 'created') {
+    if (meta.via === 'booking') return 'Added while creating a booking'
     if (meta.source === 'imported') {
       return meta.importName ? `Imported via "${meta.importName}"` : 'Imported'
     }

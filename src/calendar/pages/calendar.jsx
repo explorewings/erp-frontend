@@ -7,6 +7,7 @@ import AddEventDrawer from '../components/add-event-drawer.jsx'
 import CalendarGrid, { DateSwitcher } from '../components/calendar-grid.jsx'
 import DrawerShell from '../components/drawer-shell.jsx'
 import EventDrawer from '../components/event-drawer.jsx'
+import BookingDrawer from '../../bookings/components/booking-drawer.jsx'
 import NewEventMenu from '../components/new-event-menu.jsx'
 import { SchedulePanel } from '../components/side-panels.jsx'
 import { groupByDay, useCalendarEvents, useCalendarUsers, useDayEvents } from '../hooks/use-calendar.js'
@@ -19,7 +20,7 @@ import { fetchCalendarEvent } from '../api.js'
  * Selecting a date is the only filter; the panel always shows that day.
  */
 export default function Calendar() {
-  const { token, user } = useAuth()
+  const { token, user, canAccess } = useAuth()
   const [selectedDay, setSelectedDay] = useState(() => startOfDay(new Date()))
   const [openEventId, setOpenEventId] = useState(null)
   const [addType, setAddType] = useState(null)
@@ -224,7 +225,29 @@ export default function Calendar() {
         />
       ) : null}
 
-      {openEvent ? (
+      {openEvent?.type === 'booking' ? (
+        canAccess('menu:bookings') ? (
+          // The same drawer as the Bookings page (docs/booking-plan.md §9.2 rule 8).
+          <BookingDrawer
+            key={openEvent.id}
+            token={token}
+            user={user}
+            bookingId={openEvent.bookingId}
+            notify={notify}
+            onClose={() => setOpenEventId(null)}
+            onChanged={() => refreshAll()}
+          />
+        ) : (
+          <DrawerShell
+            labelledBy="booking-no-access"
+            closeOnBack
+            onClose={() => setOpenEventId(null)}
+            header={<h2 id="booking-no-access" className="truncate text-title text-ink">{openEvent.title}</h2>}
+          >
+            <p className="p-4 text-body-sm text-muted">You need access to Bookings to open this booking. Ask a superadmin to grant it.</p>
+          </DrawerShell>
+        )
+      ) : openEvent ? (
         <EventDrawer
           key={openEvent.id}
           event={openEvent}

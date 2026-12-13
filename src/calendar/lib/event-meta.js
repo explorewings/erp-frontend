@@ -9,6 +9,7 @@ export const EVENT_TYPES = {
   meeting: { label: 'Meeting', plural: 'Meetings', color: '#47637d' },
   announcement: { label: 'Announcement', plural: 'Announcements', color: '#8a6d1f' },
   followup: { label: 'Follow-up', plural: 'Follow-ups', color: '#5f5b55' },
+  booking: { label: 'Booking', plural: 'Bookings', color: '#7a4e8c' },
 }
 
 const TONES = {

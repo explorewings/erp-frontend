@@ -367,7 +367,7 @@ export default function Clients() {
   return (
     <>
       <section className="relative flex min-h-0 flex-1 flex-col gap-4">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 md:gap-3 md:px-4">
+        <div className="flex w-full items-center justify-between gap-2 md:gap-3 md:px-4">
           <div
             className="relative inline-flex h-8 shrink-0 rounded-lg border p-0.5 sm:h-auto sm:p-1"
             role="tablist"
@@ -736,7 +736,7 @@ export default function Clients() {
           aria-busy={activeTab === 'clients' ? loading : importsLoading}
         >
           <div className={activeTab === 'clients' && loading ? 'blur-sm' : ''}>
-            <div className="mx-auto w-full max-w-6xl p-0 pb-28 md:p-4 md:pb-4">
+            <div className="w-full p-0 pb-28 md:p-4 md:pb-4">
               {activeTab === 'clients' ? (
                 <section id="clients-panel-clients" role="tabpanel" aria-labelledby="clients-tab-clients">
                   <ClientsTable

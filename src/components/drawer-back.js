@@ -25,6 +25,11 @@ export function isTopDrawer(id) {
   return drawerStack[drawerStack.length - 1] === id
 }
 
+/** True while any stacked drawer is open (lets older drawers ignore Escape). */
+export function hasOpenDrawers() {
+  return drawerStack.length > 0
+}
+
 /**
  * Browser/phone back button closes the drawer instead of leaving the page.
  * A unique marker state is pushed on open; popstate closes the drawer unless

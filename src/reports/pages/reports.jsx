@@ -10,6 +10,9 @@ import ReportDrawer from '../components/report-drawer.jsx'
 import ReportSettingsMenu from '../components/report-settings-menu.jsx'
 import ReportUserFilter from '../components/report-user-filter.jsx'
 import ReportViewDrawer from '../components/report-view-drawer.jsx'
+import BookingReport from '../components/booking-report.jsx'
+import TeamReports from '../components/team-reports.jsx'
+import SlidingTabs from '../../crm/components/sliding-tabs.jsx'
 import { formatDateShort, parseIsoDate, todayIso } from '../lib/dates.js'
 import { isWithinEditWindow } from '../lib/report-rules.js'
 
@@ -66,7 +69,7 @@ function ReportCard({ report, onView }) {
   )
 }
 
-export default function Reports() {
+function DailyReports() {
   const { token, user } = useAuth()
   const [reports, setReports] = useState([])
   const [page, setPage] = useState(1)
@@ -238,7 +241,7 @@ export default function Reports() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-5xl space-y-6">
+    <section className="w-full space-y-6">
       {formReport === undefined && canSubmit ? (
         <div className="flex items-center justify-end gap-2">
           {isElevated ? (
@@ -307,7 +310,7 @@ export default function Reports() {
         <div className="flex min-h-[70vh] items-center justify-center rounded-lg border border-line bg-surface"><Loader /></div>
       ) : reports.length ? (
         <div className="flex min-h-[70vh] flex-col gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {reports.map((report) => (
               <ReportCard
                 key={report.id}
@@ -377,5 +380,53 @@ export default function Reports() {
       />
 
     </section>
+  )
+}
+
+const REPORT_TABS = [
+  { id: 'team', label: 'Daily reports' },
+  { id: 'bookings', label: 'Bookings' },
+]
+
+/**
+ * Reports menu. Superadmin / superuser get a second tab with the overall
+ * booking report; everyone else sees only the daily reports.
+ */
+export default function Reports() {
+  const { token, user } = useAuth()
+  const isElevated = user?.role === 'superadmin' || user?.role === 'superuser'
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Team view is the default for superadmin. A link to one report (?report=, e.g. from a
+  // notification) still opens the plain list, which knows how to open that report.
+  const requested = searchParams.get('view')
+  const view = searchParams.get('report') ? 'all' : REPORT_TABS.some((tab) => tab.id === requested) ? requested : 'team'
+
+  if (!isElevated) return <DailyReports />
+  return (
+    <div className="w-full space-y-4">
+      <div className="overflow-x-auto">
+        <SlidingTabs
+          tabs={REPORT_TABS}
+          activeTab={view === 'all' ? 'team' : view}
+          onChange={(next) =>
+            setSearchParams(
+              (current) => {
+                const params = new URLSearchParams(current)
+                params.delete('report')
+                if (next === 'team') params.delete('view')
+                else params.set('view', next)
+                return params
+              },
+              { replace: true },
+            )
+          }
+          ariaLabel="Report type"
+          idPrefix="reports"
+        />
+      </div>
+      <div id={`reports-panel-${view}`} role="tabpanel" aria-labelledby={`reports-tab-${view}`}>
+        {view === 'bookings' ? <BookingReport token={token} /> : view === 'all' ? <DailyReports /> : <TeamReports token={token} />}
+      </div>
+    </div>
   )
 }

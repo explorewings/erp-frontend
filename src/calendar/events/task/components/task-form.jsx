@@ -11,6 +11,7 @@ import {
   personName,
 } from '../../../components/form-controls.jsx'
 import { defaultDeadlineFor, formatDateTime, fromLocalInput, toLocalInput } from '../../../lib/dates.js'
+import Dropdown from '../../../../appcomponents/dropdown.jsx'
 
 /*
  * Task: delegated work with a deadline, a priority and one assignee (plan §1).
@@ -123,20 +124,15 @@ export default function TaskForm({ form, onChange, errors = {}, assignees, viewe
           <DateTimeInput id={`${id}-deadline`} value={form.deadline} onChange={set('deadline')} disabled={disabled} />
         </Field>
         <Field label="Priority" required htmlFor={`${id}-priority`}>
-          <select
+          <Dropdown
             id={`${id}-priority`}
             className={fieldClass}
             style={fieldStyle}
             value={form.priority}
             disabled={disabled}
-            onChange={(event) => set('priority')(event.target.value)}
-          >
-            {PRIORITIES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+            onChange={set('priority')}
+            options={PRIORITIES.map((item) => ({ value: item.id, label: item.label }))}
+          />
         </Field>
       </div>
       <Field label="Details" htmlFor={`${id}-description`}>
