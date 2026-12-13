@@ -167,7 +167,7 @@ export default function AddPackageDrawer({ open, token, onClose, onCreated, onUp
     <>
       <DrawerBackdrop />
       <aside
-        className={`fixed bottom-0 right-0 top-16 z-50 flex w-full flex-col border-l border-[var(--ew-line)] shadow-panel transition-transform duration-300 ease-out sm:w-[32rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 flex w-full flex-col border-l border-[var(--ew-line)] shadow-panel transition-transform duration-300 ease-out sm:w-[32rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ background: 'var(--ew-surface)' }}

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAuth } from '../../authetication/auth-context.js'
 import { fetchUsers, fetchAccess, saveAccess, fetchAccessItems } from '../api.js'
 import Loader from '../../appcomponents/loader.jsx'
+import PageBar from '../../appcomponents/page-bar.jsx'
 import Toast from '../../appcomponents/toast.jsx'
+import SlidingTabs from '../../crm/components/sliding-tabs.jsx'
 import UsersTable from '../components/users-table.jsx'
 import PermissionDrawer from '../components/permission-drawer.jsx'
 import UserDrawer from '../components/user-drawer.jsx'
@@ -34,8 +36,6 @@ export default function Settings() {
   const [isLoadingPermissions, setIsLoadingPermissions] = useState(false)
   const [isSavingPermissions, setIsSavingPermissions] = useState(false)
   const [permissionError, setPermissionError] = useState(null)
-  const [sliderStyle, setSliderStyle] = useState({ left: 0, width: 0 })
-  const tabRefs = useRef([])
 
   useEffect(() => {
     if (!token) return
@@ -83,18 +83,6 @@ export default function Settings() {
   }, [token])
 
   useEffect(() => {
-    const update = () => {
-      const index = TABS.findIndex((tab) => tab.id === activeTab)
-      const node = tabRefs.current[index]
-      if (!node) return
-      setSliderStyle({ left: node.offsetLeft, width: node.offsetWidth })
-    }
-    update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [activeTab])
-
-  useEffect(() => {
     if (activeTab !== 'permissions' || !permissionsUser || !token) return
     let cancelled = false
     setIsLoadingPermissions(true)
@@ -132,52 +120,22 @@ export default function Settings() {
     }
   }
 
-  const tabActions = (
-    <div
-      className="relative inline-flex rounded-lg border p-1"
-      style={{ borderColor: 'var(--ew-line)', background: 'var(--ew-surface)' }}
-    >
-      <div
-        className="absolute inset-y-1 rounded-xs bg-[#cc785c] transition-all duration-300 ease-out"
-        style={{ left: sliderStyle.left, width: sliderStyle.width }}
-      />
-      {TABS.map((tab, index) => {
-        const isActive = activeTab === tab.id
-        return (
-          <button
-            key={tab.id}
-            ref={(node) => {
-              tabRefs.current[index] = node
-            }}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`relative z-10 rounded-xs px-4 py-1.5 text-sm font-medium transition-colors duration-200 ${
-              isActive ? 'text-white' : 'text-[var(--ew-muted)]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        )
-      })}
-    </div>
-  )
-
   return (
     <>
-    <section className={`ew-rise space-y-6 ${(isCreateOpen || selectedUser || selectedMenu) ? 'blur-sm pointer-events-none select-none' : ''}`}>
-      <div className="flex items-center justify-between">
-        {tabActions}
+    <section className={`ew-rise space-y-4 md:space-y-6 ${(isCreateOpen || selectedUser || selectedMenu) ? 'blur-sm pointer-events-none select-none' : ''}`}>
+      <PageBar className="justify-between md:!px-0">
+        <SlidingTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} ariaLabel="Settings sections" />
         {activeTab === 'users' && (
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
             aria-label="Create user"
-            className="flex h-9 w-9 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] sm:h-9 sm:w-9 md:h-10 md:w-10"
           >
-            <LuPlus className="h-4 w-4" />
+            <LuPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
         )}
-      </div>
+      </PageBar>
 
       {activeTab === 'users' && (
         <>

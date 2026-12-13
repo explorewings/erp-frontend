@@ -30,7 +30,7 @@ export default function ClientCards({
 
   return (
     <>
-      <div className="space-y-3 pb-28 md:hidden">
+      <div className="space-y-3 md:hidden">
         {clients.length > 0 ? clients.map((client) => (
           <article
             key={client.id}
@@ -87,7 +87,7 @@ export default function ClientCards({
           onNext={onNext}
           canPrevious={page > 1 && !loading}
           canNext={page < totalPages && !loading}
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden"
+          className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden"
         />,
         document.body,
       )}

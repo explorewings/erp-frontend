@@ -18,12 +18,20 @@ import { MdKeyboardDoubleArrowRight } from 'react-icons/md'
 import DrawerBackdrop from '../../appcomponents/drawer-backdrop.jsx'
 import Alert from '../../appcomponents/alert.jsx'
 import Toast from '../../appcomponents/toast.jsx'
+import { useAuth } from '../../authetication/auth-context.js'
 import { updateClient } from '../../clients/api.js'
 import { buildClientPayload, MAX_CUSTOM_FIELDS } from '../../clients/client-form.js'
 import { assignCrmDeal, deleteCrmDeal, fetchCrmAssignees } from '../api.js'
-import { useAuth } from '../../authetication/auth-context.js'
 import DealBookings from '../../bookings/components/deal-bookings.jsx'
 import { hasOpenDrawers } from '../../components/drawer-back.js'
+import DealHistory from './deal-history.jsx'
+import SlidingTabs from './sliding-tabs.jsx'
+import { isSuperRole } from '../utils.js'
+
+const TABS = [
+  { id: 'details', label: 'Details' },
+  { id: 'history', label: 'History' },
+]
 
 const slideEase = 'cubic-bezier(0.16, 1, 0.3, 1)'
 
@@ -79,7 +87,12 @@ export default function DealDetailsDrawer({
   onDealUpdated,
   onDeleted,
 }) {
+  const { user, canAccess } = useAuth()
+  const canManage = Boolean(pipeline?.canManage)
+  // Same rule as the server's client edit.
+  const canEditClient = isSuperRole(user?.role)
   const [visible, setVisible] = useState(false)
+  const [tab, setTab] = useState('details')
   const [additionalOpen, setAdditionalOpen] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState({ name: '', email: '', phoneNumber: '' })
@@ -93,7 +106,6 @@ export default function DealDetailsDrawer({
   const [isAssigning, setIsAssigning] = useState(false)
   const [assignmentError, setAssignmentError] = useState('')
   const [assignmentToast, setAssignmentToast] = useState(null)
-  const { user, canAccess } = useAuth()
   const [isAssigneeMenuOpen, setIsAssigneeMenuOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -106,6 +118,7 @@ export default function DealDetailsDrawer({
   }, [onClose])
 
   const requestClose = () => {
+    if (isEditing) setTab('details') // show the unsaved edit that keeps the drawer open
     if (isEditing || isSaving || isDeleting) return
     if (window.history.state?.overlay) {
       window.history.back()
@@ -118,6 +131,7 @@ export default function DealDetailsDrawer({
 
   useEffect(() => {
     if (open) {
+      setTab('details')
       setAdditionalOpen(false)
       setIsEditing(false)
       setIsDeleteOpen(false)
@@ -169,7 +183,7 @@ export default function DealDetailsDrawer({
   }, [open])
 
   useEffect(() => {
-    if (!open || !token || !pipeline?.id) {
+    if (!open || !token || !pipeline?.id || !canManage) {
       setAssignees([])
       setIsLoadingAssignees(false)
       setAssigneeLoadError('')
@@ -193,7 +207,7 @@ export default function DealDetailsDrawer({
     return () => {
       cancelled = true
     }
-  }, [open, token, pipeline?.id, assigneesReloadTick])
+  }, [open, token, pipeline?.id, canManage, assigneesReloadTick])
 
   const handleDelete = async () => {
     setIsDeleting(true)
@@ -302,7 +316,7 @@ export default function DealDetailsDrawer({
     <>
       <DrawerBackdrop />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-[var(--md-ease,0.16,1,0.3,1)] sm:w-[26rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-[var(--md-ease,0.16,1,0.3,1)] sm:w-[26rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ transitionTimingFunction: slideEase }}
@@ -314,9 +328,19 @@ export default function DealDetailsDrawer({
           className="flex h-full w-full flex-col border-l border-[var(--ew-line)] bg-[var(--ew-surface)] shadow-panel"
         >
           <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[var(--ew-line)] px-5">
-            <h2 id="deal-details-title" className="text-sm font-semibold text-[var(--ew-ink)]">
-              Deal details
+            <h2 id="deal-details-title" className="sr-only">
+              {client.name ? `Deal: ${client.name}` : 'Deal'}
             </h2>
+            <SlidingTabs
+              tabs={TABS}
+              activeTab={tab}
+              onChange={(next) => {
+                setIsAssigneeMenuOpen(false)
+                setTab(next)
+              }}
+              ariaLabel="Deal views"
+              idPrefix="deal-details"
+            />
             <button
               type="button"
               onClick={requestClose}
@@ -327,7 +351,23 @@ export default function DealDetailsDrawer({
             </button>
           </header>
 
-          <form className="flex min-h-0 flex-1 flex-col" onSubmit={saveClientChanges}>
+          {tab === 'history' ? (
+            <div
+              id="deal-details-panel-history"
+              role="tabpanel"
+              aria-labelledby="deal-details-tab-history"
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <DealHistory key={deal.id} token={token} deal={deal} />
+            </div>
+          ) : (
+          <form
+            id="deal-details-panel-details"
+            role="tabpanel"
+            aria-labelledby="deal-details-tab-details"
+            className="flex min-h-0 flex-1 flex-col"
+            onSubmit={saveClientChanges}
+          >
           <div className="min-h-0 flex-1 overflow-y-auto">
             <section className="px-5 py-5">
               <div className="flex justify-end">
@@ -614,6 +654,7 @@ export default function DealDetailsDrawer({
             ) : (
               <>
                 <div className="flex min-w-0 items-center gap-2">
+                  {canManage ? (
                   <div className="relative min-w-0" ref={assigneeMenuRef}>
                     <button
                       type="button"
@@ -698,18 +739,21 @@ export default function DealDetailsDrawer({
                       </p>
                     ) : null}
                   </div>
+                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={startEditing}
-                    disabled={isDeleting}
-                    aria-label={`Edit ${client.name || 'client'}`}
-                    title="Edit client"
-                    className="inline-flex h-10 w-10 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-50"
-                  >
-                    <LuPencil className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  {canEditClient ? (
+                    <button
+                      type="button"
+                      onClick={startEditing}
+                      disabled={isDeleting}
+                      aria-label={`Edit ${client.name || 'client'}`}
+                      title="Edit client"
+                      className="inline-flex h-10 w-10 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] disabled:opacity-50"
+                    >
+                      <LuPencil className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => {
@@ -727,6 +771,7 @@ export default function DealDetailsDrawer({
             )}
           </footer>
           </form>
+          )}
         </aside>
       </div>
       <Alert

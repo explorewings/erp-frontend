@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../authetication/auth-context.js'
+import { hasPageBar, hasPinnedPageBar } from '../nav.js'
 import ErpSidebar from './erp-sidebar.jsx'
 import ErpTopbar from './erp-topbar.jsx'
 import BackendUnreachableNotice from './backend-unreachable-notice.jsx'
@@ -21,6 +22,9 @@ export default function ErpLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
   const isCrmPage = pathname.endsWith('/crm')
+  // The page bar sits against the header on small screens, so no top padding there.
+  const isPageBarPage = hasPageBar(pathname)
+  const isPinnedBarPage = hasPinnedPageBar(pathname)
   const isFullHeightPage =
     pathname.endsWith('/packages') ||
     pathname.endsWith('/resorts') ||
@@ -61,12 +65,12 @@ export default function ErpLayout() {
         <main
           className={`flex min-h-0 min-w-0 flex-1 flex-col px-4 ${
             isFullHeightPage
-              ? `overflow-hidden pt-6 sm:px-8 ${isCrmPage ? 'sm:pt-8' : 'sm:pt-4'}`
-              : 'overflow-y-auto py-6 sm:px-8 sm:py-8'
+              ? `overflow-hidden sm:px-8 ${isPageBarPage ? 'md:pt-4' : `pt-6 ${isCrmPage ? 'sm:pt-8' : 'sm:pt-4'}`}`
+              : `overflow-y-auto sm:px-8 ${isPageBarPage ? `pb-6 sm:pb-8 ${isPinnedBarPage ? '' : 'md:pt-8'}` : 'py-6 sm:py-8'}`
           }`}
         >
           {accessRefreshError ? (
-            <p role="alert" className="mb-3 rounded-xs border border-danger/30 bg-danger/5 px-4 py-2 text-sm text-danger-strong">
+            <p role="alert" className={`mb-3 ${isPageBarPage ? `mt-3 ${isPinnedBarPage ? '' : 'md:mt-0'}` : ''} rounded-xs border border-danger/30 bg-danger/5 px-4 py-2 text-sm text-danger-strong`}>
               {accessRefreshError}
             </p>
           ) : null}

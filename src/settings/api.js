@@ -70,6 +70,21 @@ export async function searchUsers(token, term = '', limit = 20) {
   }
 }
 
+/** How many deals a user owns, for the warning before they are deactivated or deleted. */
+export async function fetchUserDealCount(token, id) {
+  let response
+  try {
+    response = await fetch(`${API_BASE_URL}/settings/users/${id}/deal-count`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  } catch {
+    throw new BackendUnreachableError('Cannot reach the server. Is the API running?')
+  }
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(getApiErrorMessage(response, data, 'Unable to check this user’s deals.'))
+  return data
+}
+
 export async function fetchUsers(token) {
   let response
   try {

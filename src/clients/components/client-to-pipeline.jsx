@@ -190,13 +190,18 @@ export default function ClientToPipeline({
                   {pipelines.map((pipeline) => {
                     const selected = String(pipeline.id) === pipelineId
                     const hasStages = Boolean(pipeline.stages?.length)
+                    const unavailable = !hasStages
+                      ? 'No stages available'
+                      : pipeline.canAddDeals
+                        ? ''
+                        : 'You can’t add deals here'
                     return (
                       <button
                         key={pipeline.id}
                         type="button"
                         role="radio"
                         aria-checked={selected}
-                        disabled={!hasStages}
+                        disabled={Boolean(unavailable)}
                         onClick={() => setPipelineId(String(pipeline.id))}
                         className={`flex w-full items-center gap-3 rounded-xs border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-55 ${
                           selected
@@ -221,9 +226,8 @@ export default function ClientToPipeline({
                           <span className="mt-1 block text-xs text-[var(--ew-muted)]">
                             {Number(pipeline.dealCount) || 0} deals
                             {' · '}
-                            {hasStages
-                              ? `${pipeline.stages.length} ${pipeline.stages.length === 1 ? 'stage' : 'stages'}`
-                              : 'No stages available'}
+                            {unavailable ||
+                              `${pipeline.stages.length} ${pipeline.stages.length === 1 ? 'stage' : 'stages'}`}
                           </span>
                         </span>
                       </button>

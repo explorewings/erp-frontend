@@ -58,7 +58,7 @@ function describe(item) {
       view.label = 'Rule reset'
       view.from = ruleLabel('single_user', meta.username)
       view.to = 'Manual'
-      view.detail = `${who(meta.username)} was deleted${meta.dealsUnassigned ? ` · ${plural(meta.dealsUnassigned, 'deal')} unassigned` : ''}`
+      view.detail = `${who(meta.username)} was ${meta.reason === 'user_deactivated' ? 'deactivated' : 'deleted'}${meta.dealsUnassigned ? ` · ${plural(meta.dealsUnassigned, 'deal')} unassigned` : ''}`
       break
     case 'deals_assigned':
       if (meta.method === 'single_user') {
@@ -80,9 +80,10 @@ function describe(item) {
       }
       break
     case 'deals_unassigned':
-      if (meta.reason === 'user_deleted') {
-        view.label = 'User deleted'
-        view.detail = `${who(meta.username)} deleted · ${plural(count, 'deal')} unassigned`
+      if (meta.reason === 'user_deleted' || meta.reason === 'user_deactivated') {
+        const what = meta.reason === 'user_deleted' ? 'deleted' : 'deactivated'
+        view.label = `User ${what}`
+        view.detail = `${who(meta.username)} ${what} · ${plural(count, 'deal')} unassigned`
       } else if (meta.userId) {
         const adjective = SOURCE_ADJECTIVES[meta.source]
         view.label = 'Deals unassigned'

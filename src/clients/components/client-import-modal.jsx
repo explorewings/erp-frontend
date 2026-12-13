@@ -353,6 +353,7 @@ export default function ClientImportModal({ open, token, onClose, onImported }) 
     setProgress(0)
     let importId = null
     let importedRows = 0
+    let duplicateCount = 0
     try {
       const created = await createClientImport(token, { name, totalRows: clientRows.length })
       importId = created.id
@@ -361,10 +362,11 @@ export default function ClientImportModal({ open, token, onClose, onImported }) 
         const batch = clientRows.slice(offset, offset + BATCH_SIZE)
         const result = await appendClientImportBatch(token, importId, batch)
         importedRows = result.importedRows
+        duplicateCount += result.duplicateCount
         setProgress(Math.round((importedRows / clientRows.length) * 100))
       }
       await completeClientImport(token, importId)
-      onImported?.({ name, importedRows })
+      onImported?.({ name, createdCount: importedRows - duplicateCount, duplicateCount })
       onClose?.()
     } catch (importError) {
       let failureMessage = importError?.message || 'Unable to complete client import.'
@@ -379,7 +381,7 @@ export default function ClientImportModal({ open, token, onClose, onImported }) 
       }
       setError(
         savedRows
-          ? `${failureMessage} ${savedRows} of ${clientRows.length} rows were saved.`
+          ? `${failureMessage} ${savedRows} of ${clientRows.length} rows were processed.`
           : failureMessage,
       )
       setProgress(Math.round((savedRows / clientRows.length) * 100))

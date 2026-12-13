@@ -6,6 +6,7 @@ import Toast from '../../appcomponents/toast.jsx'
 import DrawerBackdrop from '../../appcomponents/drawer-backdrop.jsx'
 import Tooltip from '../../appcomponents/tooltip.jsx'
 import {
+  fetchCrmEligibleUsers,
   fetchCrmPipelineUsers,
   previewCrmPipelineUsers,
   saveCrmPipelineUsers,
@@ -64,6 +65,8 @@ function AssignUsersDrawerContent({
   const [isLoadingMembers, setIsLoadingMembers] = useState(true)
   const [membersError, setMembersError] = useState('')
   const [membersReloadTick, setMembersReloadTick] = useState(0)
+  // People who can be added: active users with CRM access.
+  const [eligibleUsers, setEligibleUsers] = useState([])
   const [isEditingAccess, setIsEditingAccess] = useState(false)
   // Staged edits: nothing reaches the server until Save.
   const [addedUsers, setAddedUsers] = useState([])
@@ -83,7 +86,7 @@ function AssignUsersDrawerContent({
   const ignorePopRef = useRef(false)
   const onAccessChangeRef = useRef(onAccessChange)
 
-  const canEditAccess = isSuperRole(currentUser?.role)
+  const canEditAccess = Boolean(pipeline.canManage)
   const memberIds = members.map((member) => member.id)
   const hasChanges = addedUsers.length > 0 || removedIds.length > 0
   const desiredIds = [
@@ -111,9 +114,11 @@ function AssignUsersDrawerContent({
     let cancelled = false
     setIsLoadingMembers(true)
     setMembersError('')
-    fetchCrmPipelineUsers(token, pipeline.id)
-      .then((list) => {
-        if (!cancelled) setMembers(Array.isArray(list) ? list : [])
+    Promise.all([fetchCrmPipelineUsers(token, pipeline.id), fetchCrmEligibleUsers(token)])
+      .then(([list, eligible]) => {
+        if (cancelled) return
+        setMembers(Array.isArray(list) ? list : [])
+        setEligibleUsers(Array.isArray(eligible) ? eligible : [])
       })
       .catch((err) => {
         if (!cancelled) setMembersError(err?.message || 'Unable to load pipeline users.')
@@ -292,7 +297,7 @@ function AssignUsersDrawerContent({
     <>
       <DrawerBackdrop />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -358,8 +363,7 @@ function AssignUsersDrawerContent({
                   </p>
                   <div className="mt-2">
                     <UserSelect
-                      hideSuperRoles
-                      token={token}
+                      users={eligibleUsers}
                       value=""
                       onChange={handleAddUser}
                       excludedIds={desiredIds.map(String)}
@@ -402,7 +406,8 @@ function AssignUsersDrawerContent({
                   {listedUsers.map((member) => {
                     const isCreator = member.id === pipeline.createdBy
                     const isSuper = isSuperRole(member.role)
-                    const removable = isEditingAccess && !isCreator && (!isSuper || member.isNew)
+                    const isSelf = member.id === currentUser?.id
+                    const removable = isEditingAccess && !isCreator && !isSelf && (!isSuper || member.isNew)
                     const isRemoved = removedIds.includes(member.id)
                     const name = member.username || 'user'
                     return (

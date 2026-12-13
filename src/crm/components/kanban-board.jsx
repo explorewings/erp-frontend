@@ -339,6 +339,18 @@ export default function KanbanBoard({
     }
   }, [stages])
 
+  // People who can't create a pipeline wait for an admin to add them to one.
+  if (!hasPipeline && !onCreatePipeline) {
+    return (
+      <div className="flex min-h-[22rem] flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+        <h2 className="text-base font-semibold text-[var(--ew-ink)]">No pipelines yet</h2>
+        <p className="mt-2 max-w-[42ch] text-sm text-[var(--ew-muted)]">
+          You’ll see a pipeline here once an admin adds you to one.
+        </p>
+      </div>
+    )
+  }
+
   if (!hasPipeline) {
     return (
       <div className="flex min-h-[22rem] flex-1 items-center justify-center bg-white px-6 py-10">

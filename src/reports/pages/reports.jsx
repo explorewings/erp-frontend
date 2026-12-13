@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { LuFileText, LuLink2, LuPlus } from 'react-icons/lu'
 import { useAuth } from '../../authetication/auth-context.js'
 import Loader from '../../appcomponents/loader.jsx'
+import PageBar from '../../appcomponents/page-bar.jsx'
 import Toast from '../../appcomponents/toast.jsx'
 import { createReport, deleteReport, fetchReport, fetchReportSettings, fetchReports, updateReport } from '../api.js'
 import ReportDateFilter from '../components/report-date-filter.jsx'
@@ -241,9 +242,9 @@ function DailyReports() {
   }
 
   return (
-    <section className="w-full space-y-6">
-      {formReport === undefined && canSubmit ? (
-        <div className="flex items-center justify-end gap-2">
+    <section className="w-full space-y-3">
+      {canSubmit ? (
+        <PageBar pinned className="justify-end max-sm:gap-1.5">
           {isElevated ? (
             <ReportUserFilter
               value={selectedUser}
@@ -274,7 +275,7 @@ function DailyReports() {
             <span className="sr-only sm:not-sr-only">New report</span>
           </button>
           {isElevated ? <ReportSettingsMenu token={token} onSaved={(result) => setOffDays(Array.isArray(result?.skipDays) ? result.skipDays : [])} /> : null}
-        </div>
+        </PageBar>
       ) : null}
 
       {error ? (
@@ -403,7 +404,8 @@ export default function Reports() {
 
   if (!isElevated) return <DailyReports />
   return (
-    <div className="w-full space-y-4">
+    // /reports drops <main>'s top padding for the pinned page bar, so the tabs bring their own.
+    <div className="w-full space-y-4 pt-6 sm:pt-8">
       <div className="overflow-x-auto">
         <SlidingTabs
           tabs={REPORT_TABS}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { LuPen, LuX } from 'react-icons/lu'
-import { deleteUser, updateUser } from '../api.js'
+import { deleteUser, fetchUserDealCount, updateUser } from '../api.js'
 import Alert from '../../appcomponents/alert.jsx'
 import Tooltip from '../../appcomponents/tooltip.jsx'
 
@@ -17,6 +17,10 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
   const [isToggling, setIsToggling] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [showDeleteAlert, setShowDeleteAlert] = useState(false)
+  // 'toggle' (Deactivate button) or 'save' (edit form set to Inactive) while the warning is open.
+  const [deactivateFrom, setDeactivateFrom] = useState(null)
+  // { dealCount, pipelineCount } of this user; null while loading, 'error' when it can't be read.
+  const [ownedDeals, setOwnedDeals] = useState(null)
 
   useEffect(() => {
     if (open) {
@@ -31,11 +35,30 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
   useEffect(() => {
     if (!open) return undefined
     const handleKey = (event) => {
-      if (event.key === 'Escape') onClose()
+      // An open warning takes Escape for itself.
+      if (event.key === 'Escape' && !showDeleteAlert && !deactivateFrom) onClose()
     }
     document.addEventListener('keydown', handleKey)
     return () => document.removeEventListener('keydown', handleKey)
-  }, [open, onClose])
+  }, [open, onClose, showDeleteAlert, deactivateFrom])
+
+  const warningOpen = showDeleteAlert || Boolean(deactivateFrom)
+  const userId = user?.id
+  useEffect(() => {
+    if (!warningOpen || !userId) return undefined
+    let cancelled = false
+    setOwnedDeals(null)
+    fetchUserDealCount(token, userId)
+      .then((count) => {
+        if (!cancelled) setOwnedDeals(count)
+      })
+      .catch(() => {
+        if (!cancelled) setOwnedDeals('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [warningOpen, userId, token])
 
   const closeOverlay = () => {
     ignorePopRef.current = true
@@ -81,8 +104,7 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
 
   if (!open || !user) return null
 
-  const handleSave = async (event) => {
-    event.preventDefault()
+  const saveChanges = async () => {
     setIsSaving(true)
     setError(null)
 
@@ -105,7 +127,30 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
     }
   }
 
-  const handleToggleStatus = async () => {
+  const handleSave = (event) => {
+    event.preventDefault()
+    if (form.status === 'inactive' && user.status !== 'inactive') setDeactivateFrom('save')
+    else saveChanges()
+  }
+
+  const confirmDeactivate = async () => {
+    await (deactivateFrom === 'save' ? saveChanges() : toggleStatus())
+    setDeactivateFrom(null)
+  }
+
+  // "All their deals (12, in 2 pipelines) will be unassigned."
+  const unassignNote =
+    ownedDeals === null
+      ? 'Checking how many deals they own...'
+      : ownedDeals === 'error'
+        ? 'Every deal they own, in all pipelines, will be unassigned.'
+        : ownedDeals.dealCount === 0
+          ? 'They own no deals.'
+          : `All their deals (${ownedDeals.dealCount}, in ${ownedDeals.pipelineCount} ${
+              ownedDeals.pipelineCount === 1 ? 'pipeline' : 'pipelines'
+            }) will be unassigned.`
+
+  const toggleStatus = async () => {
     setIsToggling(true)
     try {
       const nextStatus = user.status === 'inactive' ? 'active' : 'inactive'
@@ -155,7 +200,7 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
 
   return createPortal(
     <div
-      className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[26rem] ${
+      className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[26rem] ${
         visible ? 'translate-x-0' : 'translate-x-full'
       }`}
     >
@@ -348,7 +393,7 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
               <Tooltip content={user?.role === 'superadmin' || user?.role === 'superuser' ? 'Cannot deactivate' : null}>
                 <button
                   type="button"
-                  onClick={handleToggleStatus}
+                  onClick={() => (user.status === 'inactive' ? toggleStatus() : setDeactivateFrom('toggle'))}
                   disabled={isToggling || user?.role === 'superadmin' || user?.role === 'superuser'}
                   className="rounded-xs bg-[#5f5b55] px-4 py-2 text-body-sm font-medium text-white transition-colors hover:bg-[#4a4640] disabled:opacity-60 disabled:cursor-default"
                 >
@@ -372,13 +417,27 @@ export default function UserDrawer({ user, open, token, onClose, onUpdate, onNot
         <Alert
           open={showDeleteAlert}
           title="Delete user?"
-          description="This action cannot be undone. The user will be permanently removed."
+          description={`${user.username} will be permanently removed. ${unassignNote} This cannot be undone.`}
+          confirmDisabled={ownedDeals === null}
           confirmLabel="Delete"
           cancelLabel="Cancel"
           variant="destructive"
           isConfirming={isDeleting}
           onConfirm={handleDeleteConfirm}
           onCancel={() => setShowDeleteAlert(false)}
+        />
+        <Alert
+          open={Boolean(deactivateFrom)}
+          title="Deactivate user?"
+          description={`${user.username} will no longer be able to sign in. ${unassignNote}${
+            ownedDeals?.dealCount === 0 ? '' : ' Activating them again does not give the deals back.'
+          }`}
+          confirmLabel="Deactivate"
+          confirmingLabel="Deactivating..."
+          confirmDisabled={ownedDeals === null}
+          isConfirming={isSaving || isToggling}
+          onConfirm={confirmDeactivate}
+          onCancel={() => setDeactivateFrom(null)}
         />
       </aside>
     </div>,

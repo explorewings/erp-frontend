@@ -120,7 +120,7 @@ export default function PermissionDrawer({ menu, open, token, users, onClose, on
 
   return createPortal(
     <div
-      className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[28rem] ${
+      className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[28rem] ${
         visible ? 'translate-x-0' : 'translate-x-full'
       }`}
     >

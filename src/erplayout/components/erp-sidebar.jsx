@@ -57,7 +57,7 @@ export default function ErpSidebar({ open, onClose, collapsed, onToggleCollapse 
       <aside
         className={`fixed inset-y-0 right-0 z-[60] flex w-full shrink-0 flex-col border-l border-line bg-surface transition-[transform,width] duration-200 lg:sticky lg:top-0 lg:h-screen lg:self-start lg:left-0 lg:right-auto lg:z-auto lg:translate-x-0 lg:border-r lg:border-l-0 ${collapsed ? 'lg:w-[72px]' : 'lg:w-64'} ${open ? 'translate-x-0' : 'translate-x-full'}`}
       >
-        <div className="flex h-16 items-center gap-2 border-b border-line px-3">
+        <div className="flex h-[var(--ew-header-h)] shrink-0 items-center gap-2 border-b border-line px-3">
           <BrandLockup collapsed={collapsed} />
           <button
             type="button"

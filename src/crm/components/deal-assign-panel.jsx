@@ -58,7 +58,7 @@ const cardOf = (method) => CARDS.find((card) => card.methods.includes(method))?.
  * - The card's tools act on existing deals at any time, whatever the rule:
  *   share unassigned deals equally (round robin), give them to one user
  *   (single user), and Unassign / Revert what that method assigned.
- * Only super roles can change anything (`canEdit`).
+ * Only the pipeline's managers can change anything (`canEdit`).
  */
 export default function DealAssignPanel({
   token,
@@ -329,7 +329,7 @@ export default function DealAssignPanel({
           The selected rule decides who gets new deals. Each card's tools work on existing deals at any time.
         </p>
         {!canEdit ? (
-          <p className="mt-2 text-xs text-[var(--ew-muted)]">Only superadmins can change deal assignment.</p>
+          <p className="mt-2 text-xs text-[var(--ew-muted)]">Only admins of this pipeline can change deal assignment.</p>
         ) : null}
       </div>
 

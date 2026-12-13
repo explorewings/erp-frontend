@@ -106,12 +106,12 @@ export default function NotificationDrawer({ data, onClose, onNavigate }) {
   return createPortal(
     <>
       <div
-        className={`fixed inset-x-0 bottom-0 top-16 z-40 bg-ink/20 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}
+        className={`fixed inset-x-0 bottom-0 top-[var(--ew-header-h)] z-40 bg-ink/20 transition-opacity duration-300 ${visible ? 'opacity-100' : 'opacity-0'}`}
         aria-hidden="true"
         onMouseDown={close}
       />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 motion-reduce:transition-none sm:w-[26rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 motion-reduce:transition-none sm:w-[26rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
         style={{ transitionTimingFunction: ease }}

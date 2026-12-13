@@ -44,16 +44,16 @@ export default function UserMenu() {
   }
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="sm:relative" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2.5 rounded-control py-1 pl-1 pr-2 outline-none transition-colors hover:bg-ground focus-visible:ring-4 focus-visible:ring-accent/15"
+        className="flex items-center gap-2.5 rounded-control py-1 pl-1 pr-1 outline-none sm:pr-2 transition-colors hover:bg-ground focus-visible:ring-4 focus-visible:ring-accent/15"
       >
         <span
-          className="flex h-9 w-9 items-center justify-center rounded-pill bg-[#cc785c] text-label font-semibold text-white"
+          className="flex h-8 w-8 items-center justify-center rounded-pill md:h-9 md:w-9 bg-[#cc785c] text-label font-semibold text-white"
           aria-hidden="true"
         >
           {initials}
@@ -76,7 +76,7 @@ export default function UserMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute left-0 z-40 mt-3 w-64 rounded-tile border border-line bg-surface p-1.5 shadow-panel sm:left-auto sm:right-0"
+          className="absolute right-4 top-full z-40 mt-2 w-64 rounded-tile border border-line bg-surface p-1.5 shadow-panel sm:right-0 sm:mt-3"
         >
           <div className="px-3 py-2.5">
             <p className="truncate text-body-sm font-semibold text-ink">{user?.username}</p>

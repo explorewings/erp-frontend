@@ -195,7 +195,7 @@ The sign-in page uses a single centred column, `max-width: 25.5rem`, vertically 
 
 Inside the panel, fields stack with a `20px` gap; each label sits `6px` above its control. Density is comfortable and even — the form is short, so rhythm and alignment carry the composition. Below the `sm` breakpoint the column fills the width, the panel keeps its radius, and the padding tightens rather than the type.
 
-The console shell is a full-height flex row: a sidebar (`256px`, or `72px` when railed) beside a column of a `64px` topbar and a content region. Standard pages scroll within the content region; full-height workspaces such as CRM and Kanban keep their own board scroll areas. Content generally uses a `max-width: 72rem` measure with `24–32px` horizontal padding. Pages own their header and composition. Use responsive grids only when the content benefits from columns; do not force every page into a `2 / 1` layout.
+The console shell is a full-height flex row: a sidebar (`256px`, or `72px` when railed) beside a column of a topbar (`64px`, or `52px` below `md`) and a content region. Standard pages scroll within the content region; full-height workspaces such as CRM and Kanban keep their own board scroll areas. Content generally uses a `max-width: 72rem` measure with `24–32px` horizontal padding. Pages own their header and composition. Use responsive grids only when the content benefits from columns; do not force every page into a `2 / 1` layout.
 
 ## Elevation & Depth
 
@@ -247,7 +247,7 @@ A soft, restrained corner language in five documented steps, with `6px` (`xs`) a
 - Inline below the form, `10px` radius, 1px border. Success uses the success palette with a check; error uses danger-strong text on the danger wash with an alert icon. Announce status and error feedback with the appropriate live region.
 
 ### Navigation
-- The console shell carries one navigation model: a white sidebar on the left, a `64px` sticky topbar across the content, and a scrolling content outlet between them. Below `lg` the sidebar becomes an off-canvas drawer over an ink scrim, closed by its scrim or by any navigation.
+- The console shell carries one navigation model: a white sidebar on the left, a sticky topbar across the content (`64px`, or `52px` below `md`; always use `--ew-header-h`, never a fixed offset), and a scrolling content outlet between them. Below `lg` the sidebar becomes an off-canvas drawer over an ink scrim, closed by its scrim or by any navigation.
 - **Sidebar:** the brand lockup at the top, then a single **Menus** label over the menu box — no groups, no other section labels. The label is in the Micro step at full Slate Stone (never a tinted grey, which would fall under AA) and holds `12px` of air between itself and the box. The active item takes the **brand orange** fill (`#cc785c`), white text, a white icon, and a small white dot at its right edge; a hovered item's icon turns orange too. Every item is a real route, so nothing is a dead control.
 - **Menu box:** the six destinations sit in one bordered container — `12px` radius, a 1px Rule Line, white on the white sidebar — with a 1px divider between every row, so the nav reads as one object rather than six floating pills. Rows are square inside it and the container clips their fills to its corners; because that clip would also eat an outset ring, focus is drawn **inset** here.
 - **Landing:** the first item in the list is the console's home. Signing in and visiting `/erp` both resolve to it, so the list order is the product's priority order rather than decoration.
@@ -257,11 +257,16 @@ A soft, restrained corner language in five documented steps, with `6px` (`xs`) a
 - **Footer focus:** Sign out draws an **ink** focus ring, not an orange one — an orange ring on a red fill can be hard to distinguish. The toggle keeps the standard accent wash.
 - **Railed footer:** in the `72px` rail the two stack, toggle first and Sign out beneath it, each spanning the rail. Both carry an `aria-label` and a `title`, because neither is named by text once the rail hides its label.
 - **Railed state:** on `lg` the sidebar collapses to a `72px` icon rail with the labels hidden, `title` tooltips on each icon, and the active dot moved to the rail's edge. The preference persists in `localStorage`. The rail never applies below `lg`, where the drawer is always full-width.
-- **Topbar:** the current section name on the left (derived from the route), and the user menu on the right; the mobile menu button appears below `lg`.
+- **Topbar:** the current section name at the far left (derived from the route), then on the right the notification bell and the user menu. Below `lg` the order is title, profile circle, then one flat Ground pill (`36px` tall, hairline border, no shadow) holding the bell and the menu button with a thin divider between them.
 
 ### App Shell
 - The logged-in frame is a full-height flex row: a sidebar beside a column of topbar plus content. Pages render their own header and composition inside the shared measure; the shell never supplies page structure.
 - A route change replays one authored entrance on the content (`ew-rise`, 0.62s, ease-out) — a single moment, not a per-section effect — and the file honours `prefers-reduced-motion`.
+
+### Page Bar
+- List pages (Clients, Packages, Resorts, Reports) and Settings put their tabs and actions in the shared `PageBar`. Below `md` it is a full-width white strip directly under the topbar, separated by the topbar's line, and it stays in place while the list scrolls. From `md` up it is a plain row; on Reports it stays in place there too.
+- Action buttons in it are `32px` square below `sm`, `36px` from `sm` and `40px` from `md`.
+- Segmented tabs use the shared `SlidingTabs` at one size everywhere, drawers included: `32px` tall below `sm`, `42px` from `sm`, with a `5px` highlight radius inside the `8px` container.
 
 ### Page Header
 - Pages that need a title use one heading (`1.5rem`, 600, tracking `-0.022em`) and an optional lead line beneath it (`0.9375rem`, muted, max `62ch`), optionally with trailing actions. Data workspaces may lead with their tabs and controls when those are the page's primary navigation. Avoid redundant title/subtitle blocks that push the working content down. No kicker or eyebrow precedes a heading.

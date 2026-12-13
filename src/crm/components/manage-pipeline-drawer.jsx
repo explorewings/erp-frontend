@@ -18,7 +18,7 @@ const TABS = [
  *
  * Design follows the other CRM drawers (`ManageStageDrawer`, `DealDetailsDrawer`):
  * portal to <body>, DrawerBackdrop scrim, fixed right panel below the topbar
- * (top-16), slide-in via translate-x, Escape + history-overlay close.
+ * (--ew-header-h), slide-in via translate-x, Escape + history-overlay close.
  * Width is 32rem (wider than the 26–28rem detail drawers) so the create
  * wizard's template grid and stage editor keep their two-column layout.
  */
@@ -106,7 +106,7 @@ function PipelineManagerDrawer({
     <>
       <DrawerBackdrop />
       <div
-        className={`fixed bottom-0 right-0 top-16 z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
+        className={`fixed bottom-0 right-0 top-[var(--ew-header-h)] z-50 w-full transition-transform duration-300 ease-out sm:w-[32rem] ${
           visible ? 'translate-x-0' : 'translate-x-full'
         }`}
       >

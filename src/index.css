@@ -2,6 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Height of the app's top bar. Drawers start right below it, so they read this too. */
+:root {
+  --ew-header-h: 3.25rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --ew-header-h: 4rem;
+  }
+}
+
 :root {
   --ew-ink: #1b1a18;
   --ew-muted: #5f5b55;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LuArrowRight, LuCheck, LuChevronDown, LuChevronRight, LuFilter, LuPlus, LuSearch, LuTrash2, LuX } from 'react-icons/lu'
 import { useAuth } from '../../authetication/auth-context.js'
 import Alert from '../../appcomponents/alert.jsx'
+import PageBar from '../../appcomponents/page-bar.jsx'
 import Loader from '../../appcomponents/loader.jsx'
 import Toast from '../../appcomponents/toast.jsx'
 import Tooltip from '../../appcomponents/tooltip.jsx'
@@ -12,6 +13,7 @@ import ClientDetails from '../components/client-details.jsx'
 import ClientImportsPanel from '../components/client-imports-panel.jsx'
 import ClientImportModal from '../components/client-import-modal.jsx'
 import ClientSearchModal from '../components/client-search-modal.jsx'
+import SlidingTabs from '../../crm/components/sliding-tabs.jsx'
 import ClientToPipeline from '../components/client-to-pipeline.jsx'
 import ClientsTable from '../components/clients-table.jsx'
 import {
@@ -76,22 +78,7 @@ export default function Clients() {
   const selectionMenuRef = useRef(null)
   const resultsScrollRef = useRef(null)
   const knownClientsRef = useRef(new Map())
-  const [sliderStyle, setSliderStyle] = useState({ left: 0, width: 0 })
-  const tabRefs = useRef([])
   const canCreate = user?.role === 'superadmin' || user?.role === 'superuser'
-
-  useEffect(() => {
-    const update = () => {
-      const index = TABS.findIndex((tab) => tab.id === activeTab)
-      const node = tabRefs.current[index]
-      if (!node) return
-      setSliderStyle({ left: node.offsetLeft, width: node.offsetWidth })
-    }
-
-    update()
-    window.addEventListener('resize', update)
-    return () => window.removeEventListener('resize', update)
-  }, [activeTab])
 
   useEffect(() => {
     if (!isAddMenuOpen && !isFilterMenuOpen && !isSelectionMenuOpen) return undefined
@@ -366,49 +353,23 @@ export default function Clients() {
 
   return (
     <>
-      <section className="relative flex min-h-0 flex-1 flex-col gap-4">
-        <div className="flex w-full items-center justify-between gap-2 md:gap-3 md:px-4">
-          <div
-            className="relative inline-flex h-8 shrink-0 rounded-lg border p-0.5 sm:h-auto sm:p-1"
-            role="tablist"
-            aria-label="Client views"
-            style={{ borderColor: 'var(--ew-line)', background: 'var(--ew-surface)' }}
-          >
-            <div
-              className="absolute inset-y-1 rounded-[3px] bg-[#cc785c] transition-all duration-300 ease-out"
-              style={{ left: sliderStyle.left, width: sliderStyle.width }}
-            />
-            {TABS.map((tab, index) => {
-              const isActive = activeTab === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  ref={(node) => {
-                    tabRefs.current[index] = node
-                  }}
-                  id={`clients-tab-${tab.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-controls={`clients-panel-${tab.id}`}
-                  onClick={() => {
-                    if (tab.id !== 'clients') {
-                      setSelectedClientIds(new Set())
-                      setSelectedImports({})
-                      setIsSelectionMenuOpen(false)
-                      setImportRefreshKey((current) => current + 1)
-                    }
-                    setActiveTab(tab.id)
-                  }}
-                  className={`relative z-10 whitespace-nowrap rounded-xs px-3 py-0 text-xs font-medium transition-colors duration-200 sm:px-4 sm:py-1.5 sm:text-sm ${
-                    isActive ? 'text-white' : 'text-[var(--ew-muted)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              )
-            })}
-          </div>
+      <section className="relative flex min-h-0 flex-1 flex-col gap-2 md:gap-4">
+        <PageBar>
+          <SlidingTabs
+            tabs={TABS}
+            activeTab={activeTab}
+            onChange={(next) => {
+              if (next !== 'clients') {
+                setSelectedClientIds(new Set())
+                setSelectedImports({})
+                setIsSelectionMenuOpen(false)
+                setImportRefreshKey((current) => current + 1)
+              }
+              setActiveTab(next)
+            }}
+            ariaLabel="Client views"
+            idPrefix="clients"
+          />
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
             {hasSelection && canCreate ? (
               <>
@@ -728,7 +689,7 @@ export default function Clients() {
               </>
             )}
           </div>
-        </div>
+        </PageBar>
 
         <div
           ref={resultsScrollRef}
@@ -736,7 +697,7 @@ export default function Clients() {
           aria-busy={activeTab === 'clients' ? loading : importsLoading}
         >
           <div className={activeTab === 'clients' && loading ? 'blur-sm' : ''}>
-            <div className="w-full p-0 pb-28 md:p-4 md:pb-4">
+            <div className="w-full p-0 pb-16 md:p-4 md:pb-4">
               {activeTab === 'clients' ? (
                 <section id="clients-panel-clients" role="tabpanel" aria-labelledby="clients-tab-clients">
                   <ClientsTable
@@ -812,12 +773,19 @@ export default function Clients() {
           open={importOpen}
           token={token}
           onClose={() => setImportOpen(false)}
-          onImported={({ name, importedRows }) => {
+          onImported={({ name, createdCount, duplicateCount }) => {
             setPage(1)
             setRefreshKey((current) => current + 1)
             setImportRefreshKey((current) => current + 1)
             setActiveTab('imports')
-            setToast({ message: `${importedRows} clients imported as "${name}"`, type: 'success' })
+            setToast({
+              message: `${createdCount} client${createdCount === 1 ? '' : 's'} imported as "${name}"${
+                duplicateCount
+                  ? `. ${duplicateCount} skipped: already in your clients or repeated in the file`
+                  : ''
+              }`,
+              type: 'success',
+            })
           }}
         />
         <ClientSearchModal
@@ -879,7 +847,7 @@ export default function Clients() {
       <Alert
         open={!!clientToDelete}
         title="Delete client?"
-        description={`This will permanently delete ${clientToDelete?.name || 'this client'} and cannot be undone.`}
+        description={`This will permanently delete ${clientToDelete?.name || 'this client'}, with their deals in every pipeline and their history. This cannot be undone.`}
         confirmLabel="Delete"
         isConfirming={isDeleting}
         onConfirm={handleDeleteClient}
@@ -890,7 +858,7 @@ export default function Clients() {
       <Alert
         open={!!importToDelete}
         title="Delete client import?"
-        description={`This will permanently delete "${importToDelete?.name || 'this import'}" and all clients created from it. This cannot be undone.`}
+        description={`This will permanently delete "${importToDelete?.name || 'this import'}" and all clients created from it, with their deals in every pipeline and their history. This cannot be undone.`}
         confirmLabel="Delete import"
         onConfirm={handleDeleteImport}
         onCancel={() => setImportToDelete(null)}

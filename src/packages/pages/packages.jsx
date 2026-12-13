@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { useAuth } from '../../authetication/auth-context.js'
 import { fetchPackages, fetchPackageCategories } from '../api.js'
 import Loader from '../../appcomponents/loader.jsx'
+import PageBar from '../../appcomponents/page-bar.jsx'
+import SearchModal from '../../appcomponents/search-modal.jsx'
 import Toast from '../../appcomponents/toast.jsx'
 import Select from '../../appcomponents/select.jsx'
-import { LuPlus } from 'react-icons/lu'
+import { LuPlus, LuSearch } from 'react-icons/lu'
 import AddPackageDrawer from '../components/add-package-drawer.jsx'
 import PackageCard from '../components/package-card.jsx'
 import PackageDrawer from '../components/packages-drawer.jsx'
@@ -15,8 +17,7 @@ const ADDITIONAL_CATEGORIES = ['Kerala']
 
 function Packages() {
   const { token } = useAuth()
-  const [search, setSearch] = useState('')
-  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [category, setCategory] = useState('all')
   const [page, setPage] = useState(1)
   const [categories, setCategories] = useState([])
@@ -30,11 +31,6 @@ function Packages() {
   const [toast, setToast] = useState(null)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
-    return () => window.clearTimeout(timer)
-  }, [search])
-
-  useEffect(() => {
     if (!token) return
     fetchPackageCategories(token)
       .then((data) => setCategories(Array.isArray(data) ? data : []))
@@ -46,7 +42,7 @@ function Packages() {
     let cancelled = false
     setIsLoading(true)
     setError(null)
-    fetchPackages(token, { search: debouncedSearch, category, page, limit: LIMIT })
+    fetchPackages(token, { category, page, limit: LIMIT })
       .then((data) => {
         if (cancelled) return
         setItems(Array.isArray(data?.items) ? data.items : [])
@@ -63,33 +59,33 @@ function Packages() {
     return () => {
       cancelled = true
     }
-  }, [token, debouncedSearch, category, page])
+  }, [token, category, page])
 
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, category])
+  }, [category])
 
   return (
     <>
-    <section className="relative flex min-h-0 flex-1 flex-col gap-4">
-      <div className="flex w-full items-center justify-between gap-3 md:px-4">
-        <input
-          type="search"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search packages..."
-          className="h-8 w-full max-w-[52%] rounded-xs border px-3 text-body-sm sm:h-10 sm:max-w-none sm:w-64 sm:px-3.5 text-[var(--ew-ink)] outline-none transition-colors focus:border-accent focus:ring-4 focus:ring-accent/15"
-          style={{ borderColor: 'var(--ew-field-line)', background: 'var(--ew-surface)' }}
-        />
+    <section className="relative flex min-h-0 flex-1 flex-col md:gap-4">
+      <PageBar className="justify-end">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 md:gap-3">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search packages"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] sm:h-9 sm:w-9 md:h-10 md:w-10"
+          >
+            <LuSearch className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+          </button>
 
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
             aria-label="Create package"
-            className="flex h-8 w-8 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] sm:h-10 sm:w-10"
+            className="flex h-8 w-8 items-center justify-center rounded-xs bg-[#cc785c] text-white transition-colors hover:bg-[#b36a4e] sm:h-9 sm:w-9 md:h-10 md:w-10"
           >
-            <LuPlus className="h-4 w-4" />
+            <LuPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           </button>
 
           <Select
@@ -105,11 +101,11 @@ function Packages() {
             iconOnly
           />
         </div>
-      </div>
+      </PageBar>
 
       {error && (
         <div
-          className="w-full rounded-xl border px-4 py-3 text-sm"
+          className="w-full rounded-xl border px-4 py-3 text-sm max-md:mt-3"
           style={{
             borderColor: 'rgba(194, 65, 12, 0.28)',
             background: 'rgba(194, 65, 12, 0.06)',
@@ -164,6 +160,20 @@ function Packages() {
           />
         </div>
       )}
+    <SearchModal
+      open={searchOpen}
+      token={token}
+      noun="packages"
+      searchBy="location or description"
+      fetchItems={fetchPackages}
+      getTitle={(item) => item.location}
+      getSubtitle={(item) => [item.category, item.price != null ? `INR ${item.price}` : null].filter(Boolean).join(' · ') || 'Uncategorized'}
+      onClose={() => setSearchOpen(false)}
+      onSelect={(item) => {
+        setSearchOpen(false)
+        setSelectedPackage(item)
+      }}
+    />
     <AddPackageDrawer
       open={isCreateOpen}
       token={token}
@@ -189,7 +199,9 @@ function Packages() {
       onNotify={(message) => setToast({ message, type: 'success' })}
       onDeleted={(deletedId, cleanupWarnings) => {
         setItems((prev) => prev.filter((item) => item.id !== deletedId))
-        const nextTotal = Math.max(0, total - 1)
+        // Search finds packages of every category; only count one this list includes.
+        const isListed = category === 'all' || selectedPackage?.category === category
+        const nextTotal = Math.max(0, total - (isListed ? 1 : 0))
         const nextTotalPages = Math.max(1, Math.ceil(nextTotal / LIMIT))
         setTotal(nextTotal)
         setPage((currentPage) => Math.min(currentPage, nextTotalPages))

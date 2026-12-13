@@ -20,12 +20,9 @@ function formatAdded(value) {
 const DealCardBody = memo(function DealCardBody({
   deal,
   showSettings = false,
-  selectionMode = false,
-  selected = false,
   onView,
   onRequestDelete,
   onRequestTransfer,
-  onToggleSelect,
 }) {
   const { client } = deal
   const [menuOpen, setMenuOpen] = useState(false)
@@ -55,17 +52,6 @@ const DealCardBody = memo(function DealCardBody({
   return (
     <>
       <div className="flex items-start gap-2">
-        {selectionMode ? (
-          <input
-            type="checkbox"
-            checked={selected}
-            aria-label={`Select ${client.name}`}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-            onChange={() => onToggleSelect?.(deal)}
-            className="mt-1 h-4 w-4 shrink-0 accent-[#cc785c]"
-          />
-        ) : null}
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold leading-5 text-[var(--ew-ink)]" title={client.name}>
           {client.name}
         </h3>
@@ -183,11 +169,13 @@ const DealCardBody = memo(function DealCardBody({
 })
 
 const cardSurface =
-  'relative rounded-[10px] border bg-[var(--ew-surface)] px-3 py-2.5'
+  'relative rounded-[10px] border px-3 py-2.5'
 
 /**
  * A deal on the board. While it is being dragged, the card stays in its column
  * as a dashed slot and the moving copy is rendered by <DealCardOverlay>.
+ * In Select mode the card itself is the checkbox: a click anywhere on it, or
+ * Space / Enter while it is focused, toggles it. View still opens the details.
  */
 function CrmCard({
   deal,
@@ -222,27 +210,38 @@ function CrmCard({
     )
   }
 
+  const selectionProps = {
+    role: 'checkbox',
+    'aria-checked': selected,
+    tabIndex: 0,
+    onClick: () => onToggleSelect?.(deal),
+    onKeyDown: (event) => {
+      // Keys pressed on the View button belong to that button.
+      if (event.target !== event.currentTarget || (event.key !== ' ' && event.key !== 'Enter')) return
+      event.preventDefault()
+      onToggleSelect?.(deal)
+    },
+  }
+
   return (
     <article
       ref={setNodeRef}
       aria-label={`Deal: ${client.name}`}
-      {...attributes}
-      {...listeners}
-      className={`group ${cardSurface} border-[#d9d2c9] shadow-[0_1px_2px_rgba(27,26,24,0.08),0_4px_10px_-6px_rgba(27,26,24,0.2)] outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out focus-visible:border-[var(--ew-accent-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ew-accent)]/45 ${
+      {...(selectionMode ? selectionProps : { ...attributes, ...listeners })}
+      className={`group ${cardSurface} ${selected ? 'border-[#cc785c] bg-[#fdf0e8] ring-1 ring-[#cc785c]' : 'border-[#d9d2c9] bg-[var(--ew-surface)]'} shadow-[0_1px_2px_rgba(27,26,24,0.08),0_4px_10px_-6px_rgba(27,26,24,0.2)] outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out focus-visible:border-[var(--ew-accent-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ew-accent)]/45 ${
         draggable
           ? 'cursor-grab touch-none hover:border-[#dfae95] hover:bg-[#fff8f3] hover:shadow-[0_1px_2px_rgba(27,26,24,0.08),0_8px_18px_-8px_rgba(183,108,79,0.32)]'
-          : ''
+          : selectionMode
+            ? 'cursor-pointer select-none hover:border-[#cc785c]'
+            : ''
       }`}
     >
       <DealCardBody
         deal={deal}
         showSettings={Boolean(onRequestDeleteDeal) && !selectionMode}
-        selectionMode={selectionMode}
-        selected={selected}
         onView={onView}
         onRequestDelete={onRequestDeleteDeal}
         onRequestTransfer={onRequestTransfer}
-        onToggleSelect={onToggleSelect}
       />
     </article>
   )
@@ -256,7 +255,7 @@ export function DealCardOverlay({ deal }) {
   return (
     <article
       aria-hidden="true"
-      className={`${cardSurface} cursor-grabbing border-[var(--ew-accent)] shadow-[0_2px_6px_rgba(27,26,24,0.16),0_8px_18px_-8px_rgba(27,26,24,0.2)]`}
+      className={`${cardSurface} cursor-grabbing border-[var(--ew-accent)] bg-[var(--ew-surface)] shadow-[0_2px_6px_rgba(27,26,24,0.16),0_8px_18px_-8px_rgba(27,26,24,0.2)]`}
     >
       <DealCardBody deal={deal} showSettings={false} />
     </article>

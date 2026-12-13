@@ -78,4 +78,16 @@ export function getSectionLabel(pathname) {
   return match?.label ?? NAV_ITEMS[0].label
 }
 
+// Pages whose <PageBar> sits right under the app header on small screens.
+const PAGE_BAR_PATHS = ['/clients', '/packages', '/resorts', '/reports', '/settings']
+
+export function hasPageBar(pathname) {
+  return PAGE_BAR_PATHS.some((path) => pathname.endsWith(path))
+}
+
+// Of those, pages whose bar stays in place on every screen size.
+export function hasPinnedPageBar(pathname) {
+  return pathname.endsWith('/reports')
+}
+
 export const MENU_KEYS = NAV_ITEMS.map((item) => item.key)

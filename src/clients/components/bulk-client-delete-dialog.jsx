@@ -95,7 +95,7 @@ export default function BulkClientDeleteDialog({
       title={isDeleting ? 'Deleting clients' : 'Delete selected clients?'}
       description={isDeleting
         ? undefined
-        : `This permanently deletes ${totalCount} selected client${totalCount === 1 ? '' : 's'}. This cannot be undone.`}
+        : `This permanently deletes ${totalCount} selected client${totalCount === 1 ? '' : 's'}, with their deals in every pipeline and their history. This cannot be undone.`}
       confirmLabel={error ? 'Retry delete' : 'Delete'}
       cancelLabel="Cancel"
       isConfirming={isDeleting}

@@ -1,37 +1,27 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { LuCheck, LuChevronDown, LuSearch } from 'react-icons/lu'
-import { searchUsers } from '../../settings/api.js'
-
-const SEARCH_DEBOUNCE_MS = 300
-const SEARCH_LIMIT = 20
 
 /**
- * System-style user dropdown with a server-side search bar.
+ * System-style user dropdown with a search bar.
  * `value` is the selected user id as a string; `onChange` receives the new id string and the user object.
+ * `users` is the list to pick from, `[{ id, username, role, meta? }]`;
  * `excludedIds` removes users that must not be offered (e.g. current members);
- * `hideSuperRoles` removes superadmin/superuser (they have full access already).
- * `users` (optional) is a fixed list `[{ id, username, role, meta? }]` searched locally
- * instead of the server; `meta` replaces the role on the right of each row.
+ * `meta` replaces the role on the right of each row.
  * `collapsible` opens the list inline under the field (pushing content down)
  * instead of floating over it, and keeps it open until a pick, a click on the
  * field or Escape.
  */
 export default function UserSelect({
-  token,
+  users,
   value,
   onChange,
   excludedIds = [],
   disabled = false,
   placeholder = 'Select a user',
-  users: fixedUsers,
   collapsible = false,
-  hideSuperRoles = false,
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [users, setUsers] = useState([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [searchError, setSearchError] = useState('')
   const [activeIndex, setActiveIndex] = useState(-1)
   const rootRef = useRef(null)
   const triggerRef = useRef(null)
@@ -39,47 +29,14 @@ export default function UserSelect({
   const listRef = useRef(null)
   const listId = useId()
 
-  // Server-side search, debounced so typing does not fire a request per keystroke.
-  useEffect(() => {
-    if (fixedUsers || !open || !token) return undefined
-    let cancelled = false
-    setIsLoading(true)
-    setSearchError('')
-    const timer = window.setTimeout(() => {
-      searchUsers(token, query, SEARCH_LIMIT)
-        .then((result) => {
-          if (cancelled) return
-          setUsers(Array.isArray(result.items) ? result.items : [])
-        })
-        .catch((err) => {
-          if (!cancelled) {
-            setUsers([])
-            setSearchError(err?.message || 'Unable to search users.')
-          }
-        })
-        .finally(() => {
-          if (!cancelled) setIsLoading(false)
-        })
-    }, SEARCH_DEBOUNCE_MS)
-    return () => {
-      cancelled = true
-      window.clearTimeout(timer)
-    }
-  }, [fixedUsers, open, token, query])
-
   const needle = query.trim().toLowerCase()
-  const source = fixedUsers
-    ? fixedUsers.filter((user) => !needle || String(user.username || '').toLowerCase().includes(needle))
-    : users
-  const options = source.filter(
+  const options = users.filter(
     (user) =>
-      user.status !== 'inactive' &&
       !excludedIds.includes(String(user.id)) &&
-      !(hideSuperRoles && (user.role === 'superadmin' || user.role === 'superuser')),
+      (!needle || String(user.username || '').toLowerCase().includes(needle)),
   )
 
-  const selected =
-    (fixedUsers ?? options).find((user) => String(user.id) === value) ?? null
+  const selected = users.find((user) => String(user.id) === value) ?? null
 
   useEffect(() => {
     if (!open || collapsible) return undefined
@@ -217,16 +174,10 @@ export default function UserSelect({
             />
           </div>
           <ul ref={listRef} id={listId} role="listbox" aria-label="Users" className="min-h-0 flex-1 overflow-y-auto">
-            {isLoading && !fixedUsers ? (
-              <li className="px-3 py-6 text-center text-sm text-[var(--ew-muted)]" role="status">
-                Searching...
+            {options.length === 0 ? (
+              <li className="px-3 py-6 text-center text-sm text-[var(--ew-muted)]">
+                {needle ? 'No users match that search.' : 'No more users with CRM access to add.'}
               </li>
-            ) : searchError ? (
-              <li className="px-3 py-6 text-center text-sm text-danger" role="alert">
-                {searchError}
-              </li>
-            ) : options.length === 0 ? (
-              <li className="px-3 py-6 text-center text-sm text-[var(--ew-muted)]">No users match that search.</li>
             ) : (
               options.map((user, index) => {
                 const isSelected = String(user.id) === value

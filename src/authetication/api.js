@@ -1,8 +1,14 @@
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3001/rest/v1'
 
+/** Fired when any request gets a 401, so the auth provider re-checks the session at once. */
+export const UNAUTHORIZED_EVENT = 'ew:unauthorized'
+
 export function getApiErrorMessage(response, data, fallback) {
-  if (response.status === 401) return 'SESSION_EXPIRED'
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    return 'Your session has expired. Please sign in again.'
+  }
   if (!data) return fallback
   const { message } = data
   if (Array.isArray(message)) return message[0] ?? fallback
