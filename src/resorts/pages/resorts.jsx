@@ -64,14 +64,14 @@ export default function Resorts() {
           </button>
           <button type="button" onClick={() => setAddOpen(true)} aria-label="Create resort" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xs bg-[#cc785c] text-white hover:bg-[#b36a4e] sm:h-9 sm:w-9 md:h-10 md:w-10"><LuPlus className="h-3.5 w-3.5 sm:h-4 sm:w-4" /></button>
         </PageBar>
-        {error && <div role="alert" className="mx-auto w-full max-w-6xl rounded-xl border px-4 py-3 text-sm max-md:mt-3" style={{ borderColor: 'rgba(194,65,12,.28)', background: 'rgba(194,65,12,.06)', color: 'var(--ew-accent-strong)' }}>{error}</div>}
+        {error && <div role="alert" className="w-full rounded-xl border px-4 py-3 text-sm max-md:mt-3" style={{ borderColor: 'rgba(194,65,12,.28)', background: 'rgba(194,65,12,.06)', color: 'var(--ew-accent-strong)' }}>{error}</div>}
         {loading ? (
           <div className="flex min-h-0 flex-1 items-center justify-center text-sm text-[var(--ew-muted)]"><Loader /></div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'thin', scrollbarColor: 'var(--ew-line) transparent' }}>
               {items.length > 0 ? (
-                <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid w-full grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {items.map((resort) => <ResortCard key={resort.id} resort={resort} onView={setSelected} />)}
                 </div>
               ) : !error ? <div className="py-12 text-center text-sm text-[var(--ew-muted)]">No resorts found.</div> : null}

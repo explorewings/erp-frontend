@@ -35,7 +35,15 @@ function describe({ action, meta: rawMeta }) {
       if (meta.source === 'imported') {
         return { title: 'Added client', lines: [meta.importName ? `Imported via "${meta.importName}"` : 'Imported'] }
       }
+      if (meta.via === 'booking') return { title: 'Added client', lines: ['Added while creating a booking'] }
       return { title: 'Added client', lines: [meta.via === 'crm' ? 'Added manually via CRM' : 'Added manually'] }
+    }
+    case 'booking_created': {
+      const what = [meta.bookingNumber, meta.tripTitle].filter(Boolean).join(' · ')
+      return {
+        title: 'Booking created',
+        lines: [meta.pipelineName ? `${what} from CRM deal in "${meta.pipelineName}"` : what || null],
+      }
     }
     case 'updated': {
       const fields = (meta.changedFields ?? []).map((field) =>

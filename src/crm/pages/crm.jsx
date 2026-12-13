@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   LuArrowRightLeft,
   LuChevronLeft,
@@ -30,7 +31,7 @@ import PipelineSelect from '../components/pipeline-select.jsx'
 import PipelineTag from '../components/pipeline-tag.jsx'
 import SlidingTabs from '../components/sliding-tabs.jsx'
 import { scrollBoardByColumns } from '../board-scroll.js'
-import { deleteCrmDeal, deleteCrmDeals, fetchCrmDealIds } from '../api.js'
+import { deleteCrmDeal, deleteCrmDeals, fetchCrmDeal, fetchCrmDealIds } from '../api.js'
 import { isSuperRole } from '../utils.js'
 import useCrmDeals from '../hooks/use-crm-deals.js'
 import useCrmPipelines from '../hooks/use-crm-pipelines.js'
@@ -285,6 +286,22 @@ export default function Crm() {
     setSelectionMessage('')
   }
 
+  // Deep link from a booking ("Open in CRM"): /erp/crm?pipeline=<id>&deal=<id>.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const linkedDealId = searchParams.get('deal')
+  const linkedPipelineId = searchParams.get('pipeline')
+  const selectPipelineRef = useRef(selectPipeline)
+  selectPipelineRef.current = selectPipeline
+  useEffect(() => {
+    if (!linkedDealId) return
+    setSearchParams({}, { replace: true })
+    setActiveTab('pipeline')
+    if (linkedPipelineId) selectPipelineRef.current(linkedPipelineId)
+    fetchCrmDeal(token, linkedDealId)
+      .then((deal) => setDetailsDeal(deal))
+      .catch((error) => setSelectionError(error?.message || 'Unable to open that deal.'))
+  }, [token, linkedDealId, linkedPipelineId, setSearchParams])
+
   const toggleSelectionMode = () => {
     selectionGenerationRef.current += 1
     const next = !isSelectingDeals
@@ -511,7 +528,7 @@ export default function Crm() {
       </section>
 
       <section className="relative hidden min-h-0 flex-1 flex-col gap-4 md:flex">
-        <div className="mx-auto flex w-full max-w-6xl shrink-0 flex-wrap items-center justify-between gap-3 md:px-4">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-3 md:px-4">
           <SlidingTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} ariaLabel="CRM views" idPrefix="crm" />
 
           {activeTab === 'pipeline' && (
@@ -647,12 +664,12 @@ export default function Crm() {
         {activeTab === 'pipeline' ? (
           <div id="crm-panel-pipeline" role="tabpanel" aria-labelledby="crm-tab-pipeline" className="flex min-h-0 flex-1 flex-col">
             {selectionError ? (
-              <div className="mx-auto w-full max-w-6xl md:px-4">
+              <div className="w-full md:px-4">
                 <InlineError>{selectionError}</InlineError>
               </div>
             ) : null}
             {selectionMessage ? (
-              <p role="status" className="mx-auto w-full max-w-6xl px-4 text-xs text-[var(--ew-muted)]">
+              <p role="status" className="w-full px-4 text-xs text-[var(--ew-muted)]">
                 {selectionMessage}
               </p>
             ) : null}
@@ -664,7 +681,7 @@ export default function Crm() {
                 <Loader size={1.8} />
               </div>
             ) : loadError && pipelines.length === 0 ? (
-              <div className="mx-auto w-full max-w-6xl md:px-4">
+              <div className="w-full md:px-4">
                 <InlineError>
                   {loadError}
                   <button type="button" onClick={reload} className="ml-2 font-medium underline">
@@ -675,7 +692,7 @@ export default function Crm() {
             ) : (
               <>
                 {(dealsError || moveError) && (
-                  <div className="mx-auto w-full max-w-6xl md:px-4">
+                  <div className="w-full md:px-4">
                     {dealsError ? (
                       <InlineError>
                         {dealsError}
@@ -694,7 +711,7 @@ export default function Crm() {
                   </div>
                 )}
                 {hasNoOwnDeals ? (
-                  <p role="status" className="mx-auto mb-3 w-full max-w-6xl text-sm text-[var(--ew-muted)] md:px-4">
+                  <p role="status" className="mb-3 w-full text-sm text-[var(--ew-muted)] md:px-4">
                     No deals are assigned to you in this pipeline.
                   </p>
                 ) : null}
@@ -737,7 +754,7 @@ export default function Crm() {
             id="crm-panel-actions"
             role="tabpanel"
             aria-labelledby="crm-tab-actions"
-            className="mx-auto grid w-full max-w-6xl flex-1 auto-rows-min grid-cols-1 gap-4 md:px-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid w-full flex-1 auto-rows-min grid-cols-1 gap-4 md:px-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5"
           >
             {ACTIONS.filter((action) =>
               action.scope === 'all' ? canCreatePipeline : selectedPipeline && (canManage || !action.managersOnly),

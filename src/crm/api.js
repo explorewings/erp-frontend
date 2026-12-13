@@ -323,6 +323,12 @@ export async function transferCrmDeal(
   return readResponse(response, 'Unable to transfer deal.')
 }
 
+/** One deal in the card shape (opened from a booking's "From CRM deal" link). */
+export async function fetchCrmDeal(token, dealId) {
+  const response = await fetch(`${API_BASE_URL}/crm/deals/${dealId}`, { headers: authHeaders(token) })
+  return readResponse(response, 'Unable to load this deal.')
+}
+
 /** A deal's history, latest first, 20 per page. */
 export async function fetchCrmDealHistory(token, dealId, page = 1) {
   const response = await fetch(`${API_BASE_URL}/crm/deals/${dealId}/history?page=${page}`, {

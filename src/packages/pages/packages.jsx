@@ -105,7 +105,7 @@ function Packages() {
 
       {error && (
         <div
-          className="mx-auto w-full max-w-6xl rounded-xl border px-4 py-3 text-sm max-md:mt-3"
+          className="w-full rounded-xl border px-4 py-3 text-sm max-md:mt-3"
           style={{
             borderColor: 'rgba(194, 65, 12, 0.28)',
             background: 'rgba(194, 65, 12, 0.06)',
@@ -134,7 +134,7 @@ function Packages() {
             }}
           >
             {items.length > 0 ? (
-              <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid w-full grid-cols-1 gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {items.map((pkg) => (
                   <PackageCard key={pkg.id} pkg={pkg} onView={setSelectedPackage} />
                 ))}

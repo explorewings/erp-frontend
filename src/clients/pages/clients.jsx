@@ -697,7 +697,7 @@ export default function Clients() {
           aria-busy={activeTab === 'clients' ? loading : importsLoading}
         >
           <div className={activeTab === 'clients' && loading ? 'blur-sm' : ''}>
-            <div className="mx-auto w-full max-w-6xl p-0 pb-16 md:p-4 md:pb-4">
+            <div className="w-full p-0 pb-16 md:p-4 md:pb-4">
               {activeTab === 'clients' ? (
                 <section id="clients-panel-clients" role="tabpanel" aria-labelledby="clients-tab-clients">
                   <ClientsTable

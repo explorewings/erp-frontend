@@ -1,4 +1,5 @@
 import {
+  BookingsIcon,
   CalendarIcon,
   ClientsIcon,
   CrmIcon,
@@ -29,6 +30,13 @@ export const NAV_ITEMS = [
     to: '/erp/crm',
     Icon: CrmIcon,
     description: 'Pipeline, leads, and follow-ups.',
+  },
+  {
+    key: 'menu:bookings',
+    label: 'Bookings',
+    to: '/erp/bookings',
+    Icon: BookingsIcon,
+    description: 'Trips booked for clients.',
   },
   {
     key: 'menu:resorts',

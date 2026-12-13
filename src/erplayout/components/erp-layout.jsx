@@ -22,13 +22,13 @@ export default function ErpLayout() {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const { pathname } = useLocation()
   const isCrmPage = pathname.endsWith('/crm')
-  const isWidePage = pathname.endsWith('/calendar')
   // The page bar sits against the header on small screens, so no top padding there.
   const isPageBarPage = hasPageBar(pathname)
   const isPinnedBarPage = hasPinnedPageBar(pathname)
   const isFullHeightPage =
     pathname.endsWith('/packages') ||
     pathname.endsWith('/resorts') ||
+    pathname.endsWith('/bookings') ||
     isCrmPage
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export default function ErpLayout() {
             className={
               isFullHeightPage
                 ? 'flex min-h-0 w-full flex-1 flex-col'
-                : `ew-rise mx-auto w-full ${isWidePage ? 'max-w-[110rem]' : 'max-w-6xl'}`
+                : 'ew-rise w-full'
             }
           >
             <Outlet />

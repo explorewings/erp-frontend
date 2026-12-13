@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from 'react'
 import { LuSearch } from 'react-icons/lu'
+import Dropdown from '../../appcomponents/dropdown.jsx'
 
 /*
  * Form controls shared by every calendar form (task, announcement, meeting).
@@ -111,20 +112,15 @@ export function DurationInput({ id, minutes, onChange, disabled }) {
           onChange(Number.isFinite(next) && next > 0 ? Math.round(next * factor) : 0)
         }}
       />
-      <select
-        aria-label="Duration unit"
+      <Dropdown
+        ariaLabel="Duration unit"
         className={`${inlineFieldClass} w-28 shrink-0 px-2.5`}
         style={fieldStyle}
         value={unit}
         disabled={disabled}
-        onChange={(event) => setUnit(event.target.value)}
-      >
-        {DURATION_UNITS.map((item) => (
-          <option key={item.id} value={item.id}>
-            {item.label}
-          </option>
-        ))}
-      </select>
+        onChange={setUnit}
+        options={DURATION_UNITS.map((item) => ({ value: item.id, label: item.label }))}
+      />
     </div>
   )
 }
@@ -140,24 +136,19 @@ export function personName(person, viewerId) {
 
 export function AssigneeSelect({ id, value, onChange, options, viewerId, disabled }) {
   return (
-    <select
+    <Dropdown
       id={id}
       className={fieldClass}
       style={fieldStyle}
       value={value ?? ''}
       disabled={disabled}
-      onChange={(event) => onChange(event.target.value)}
-      required
-    >
-      <option value="" disabled>
-        Choose a person
-      </option>
-      {options.map((person) => (
-        <option key={person.id} value={person.id}>
-          {personName(person, viewerId)} · {roleLabel(person.role)}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      placeholder="Choose a person"
+      options={options.map((person) => ({
+        value: person.id,
+        label: `${personName(person, viewerId)} · ${roleLabel(person.role)}`,
+      }))}
+    />
   )
 }
 
