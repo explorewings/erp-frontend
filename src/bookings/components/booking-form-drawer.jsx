@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import SlidingTabs from '../../crm/components/sliding-tabs.jsx'
-import { BUTTON, ErrorLine } from '../../calendar/components/drawer-shell.jsx'
-import BookingModal from './booking-modal.jsx'
+import DrawerShell, { BUTTON, ErrorLine } from '../../calendar/components/drawer-shell.jsx'
 import { assignBooking, createBooking, fetchLookup, updateBooking } from '../api.js'
 import { formatMoney, fromPaise, isValidMoney, toPaise } from '../lib/money.js'
 import { isSuperRole, nightsBetween } from '../lib/booking-rules.js'
@@ -231,15 +230,20 @@ export default function BookingFormDrawer({ token, user, booking = null, crmDeal
   }
 
   return (
-    <BookingModal
+    <DrawerShell
       labelledBy="booking-form-title"
-      title={editing ? `Edit ${booking.bookingNumber}` : 'New booking'}
       busy={busy}
+      closeOnBack
       onClose={onClose}
+      header={
+        <h2 id="booking-form-title" className="truncate text-title text-ink">
+          {editing ? `Edit ${booking.bookingNumber}` : 'New booking'}
+        </h2>
+      }
     >
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" aria-busy={busy} noValidate>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="space-y-4">
           <div className="space-y-4">
           <Section title="Client">
             {clientLocked ? (
@@ -363,7 +367,7 @@ export default function BookingFormDrawer({ token, user, booking = null, crmDeal
 
           <div className="space-y-4">
           <Section title="Dates and money">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label htmlFor="travel-start" className={labelClass}>
                   Travel start
@@ -510,6 +514,6 @@ export default function BookingFormDrawer({ token, user, booking = null, crmDeal
           </button>
         </footer>
       </form>
-    </BookingModal>
+    </DrawerShell>
   )
 }

@@ -25,7 +25,7 @@ import MeetingForm, {
   meetingSummary,
   validateMeeting,
 } from './meeting/components/meeting-form.jsx'
-import { bookingCardRows, bookingSummary } from './booking/booking-rows.js'
+import { bookingCardRows, bookingCardSubtitle, bookingCardTitle, bookingSummary } from './booking/booking-rows.js'
 
 /*
  * Event type registry. The calendar shell (grid, panels, modal, drawer) is
@@ -73,6 +73,8 @@ export const EVENT_DEFINITIONS = {
   booking: {
     readOnly: true,
     summary: bookingSummary,
+    cardTitle: bookingCardTitle,
+    cardSubtitle: bookingCardSubtitle,
     cardRows: bookingCardRows,
   },
 }

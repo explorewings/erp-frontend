@@ -22,12 +22,14 @@ function EventCard({ event, viewerId, onOpen }) {
   const rows = definition?.cardRows?.(event, viewerId) ?? []
   const type = EVENT_TYPES[event.type]
   const muted = event.effectiveStatus === 'cancelled'
+  const title = definition?.cardTitle?.(event) ?? event.title
+  const subtitle = definition?.cardSubtitle?.(event) ?? ''
 
   return (
     <article
       role="button"
       tabIndex={0}
-      aria-label={`${type?.label}: ${event.title}`}
+      aria-label={`${type?.label}: ${title}`}
       onClick={() => onOpen(event.id)}
       onKeyDown={(keyEvent) => {
         if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
@@ -38,12 +40,15 @@ function EventCard({ event, viewerId, onOpen }) {
       className="group relative cursor-pointer rounded-[10px] border border-[#d9d2c9] bg-[var(--ew-surface)] px-3 py-2 shadow-[0_1px_2px_rgba(27,26,24,0.08),0_4px_10px_-6px_rgba(27,26,24,0.2)] outline-none transition-[background-color,border-color,box-shadow] duration-150 ease-out hover:border-[#dfae95] hover:bg-[#fff8f3] hover:shadow-[0_1px_2px_rgba(27,26,24,0.08),0_8px_18px_-8px_rgba(183,108,79,0.32)] focus-visible:border-[var(--ew-accent-strong)] focus-visible:ring-2 focus-visible:ring-[var(--ew-accent)]/45"
     >
       <div className="flex items-start gap-2">
-        <h3
-          className={`min-w-0 flex-1 truncate text-sm font-semibold leading-5 ${muted ? 'text-[var(--ew-muted)] line-through' : 'text-[var(--ew-ink)]'}`}
-          title={event.title}
-        >
-          {event.title}
-        </h3>
+        <div className="min-w-0 flex-1">
+          <h3
+            className={`truncate text-sm font-semibold leading-5 ${muted ? 'text-[var(--ew-muted)] line-through' : 'text-[var(--ew-ink)]'}`}
+            title={title}
+          >
+            {title}
+          </h3>
+          {subtitle ? <p className="truncate text-[11px] leading-4 tabular-nums text-[var(--ew-muted)]">{subtitle}</p> : null}
+        </div>
         <span className="mt-0.5 inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium leading-4 text-[var(--ew-muted)]">
           <span className="h-1.5 w-1.5 rounded-pill" style={{ background: type?.color }} aria-hidden="true" />
           {type?.label}
