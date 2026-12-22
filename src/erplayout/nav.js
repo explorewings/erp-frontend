@@ -79,7 +79,7 @@ export function getSectionLabel(pathname) {
 }
 
 // Pages whose <PageBar> sits right under the app header on small screens.
-const PAGE_BAR_PATHS = ['/clients', '/packages', '/resorts', '/reports', '/settings']
+const PAGE_BAR_PATHS = ['/clients', '/packages', '/resorts', '/bookings', '/reports', '/settings']
 
 export function hasPageBar(pathname) {
   return PAGE_BAR_PATHS.some((path) => pathname.endsWith(path))

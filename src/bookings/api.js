@@ -85,6 +85,11 @@ export const removeBookingPayment = (token, id, paymentId) =>
 export const fetchReceiptUrl = (token, paymentId) =>
   send(token, 'GET', `/bookings/receipts/${paymentId}`, undefined, 'Unable to open the receipt.')
 
+/** Bookable users, searched on the server by username or email. */
+export function fetchStaffLookup(token, params = {}) {
+  return send(token, 'GET', `/bookings/lookups/staff${toQuery(params)}`, undefined, 'Unable to load users.')
+}
+
 export function fetchLookup(token, kind, q = '') {
   const query = q ? `?q=${encodeURIComponent(q)}` : ''
   return send(token, 'GET', `/bookings/lookups/${kind}${query}`, undefined, 'Unable to load the list.')

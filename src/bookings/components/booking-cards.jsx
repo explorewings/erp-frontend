@@ -1,99 +1,78 @@
-import { createPortal } from 'react-dom'
-import { LuCalendarCheck } from 'react-icons/lu'
+import { LuHotel, LuMap } from 'react-icons/lu'
 import { MdKeyboardDoubleArrowRight } from 'react-icons/md'
-import PackageFooter from '../../packages/components/footer.jsx'
 import { formatMoney } from '../lib/money.js'
-import { formatTravel, TRIP_TYPES } from '../lib/booking-rules.js'
-import BookingBadges from './booking-status-badge.jsx'
+import { formatTravel } from '../lib/booking-rules.js'
+import { PaymentBadge } from './booking-status-badge.jsx'
 
-/** Mobile (below md) rendering. Receives exactly the same props as BookingsTable. */
-export default function BookingCards({
-  items = [],
-  loading = false,
-  error = null,
-  page = 1,
-  totalPages = 1,
-  total = 0,
-  onPrevious,
-  onNext,
-  onView,
-}) {
+const TRIP_ICONS = { resort: LuHotel, package: LuMap }
+
+/** Package titles end in "· N days"; the card leaves the length out. */
+const cardTitle = (booking) =>
+  booking.tripType === 'package' ? booking.tripTitle.replace(/\s*·\s*\d+\s+days?$/i, '') : booking.tripTitle
+
+/**
+ * Booking list as a card grid (DESIGN.md, Cards / Containers): flat white
+ * tiles with a hairline border, one per booking, 1 / 2 / 3 per row.
+ */
+export default function BookingCards({ items = [], loading = false, error = null, onView }) {
+  if (items.length === 0) {
+    return (
+      <p
+        className={`py-12 text-center text-body-sm ${error ? 'text-danger-strong' : 'text-muted'}`}
+        role={error ? 'alert' : undefined}
+      >
+        {loading ? 'Loading bookings...' : error || 'No bookings match these filters.'}
+      </p>
+    )
+  }
+
   return (
-    <>
-      <div className="space-y-3 pb-28 md:hidden">
-        {items.length > 0 ? (
-          items.map((booking) => (
-            <article
-              key={booking.id}
-              className="rounded-lg border p-5"
-              style={{ borderColor: 'var(--ew-line)', background: 'var(--ew-surface)' }}
-            >
-              <div className="flex items-start justify-between gap-3">
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((booking) => {
+        const TripIcon = TRIP_ICONS[booking.tripType] ?? LuMap
+        const title = cardTitle(booking)
+        return (
+          <li key={booking.id} className="flex flex-col rounded-tile border border-line bg-surface p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xs bg-accent-soft text-accent-strong">
+                  <TripIcon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
                 <div className="min-w-0">
-                  <p className="text-meta text-[var(--ew-muted)]">{booking.bookingNumber}</p>
-                  <h3 className="truncate text-body font-semibold text-[var(--ew-ink)]">{booking.client.name}</h3>
+                  <h3 className="truncate text-body font-semibold leading-snug text-ink" title={booking.client.name}>
+                    {booking.client.name}
+                  </h3>
+                  <p className="mt-0.5 text-meta tabular-nums text-muted">{booking.bookingNumber}</p>
                 </div>
-                <BookingBadges status={booking.status} paymentStatus={booking.paymentStatus} className="justify-end" />
               </div>
-              <div className="mt-2 space-y-1 text-body-sm">
-                <p className="truncate text-[var(--ew-ink)]">
-                  {booking.tripTitle}
-                  <span className="text-[var(--ew-muted)]"> · {TRIP_TYPES[booking.tripType]?.label}</span>
-                </p>
-                <p className="flex items-center gap-1.5 text-[var(--ew-muted)]">
-                  {formatTravel(booking.travelStart, booking.travelEnd)} · {booking.members} member
-                  {booking.members === 1 ? '' : 's'}
-                  {booking.hasCalendarEvent ? (
-                    <LuCalendarCheck className="h-3.5 w-3.5 text-accent-strong" aria-label="On calendar" />
-                  ) : null}
-                </p>
-                {booking.assignedUser ? (
-                  <p className="text-[var(--ew-muted)]">Staff: {booking.assignedUser.username}</p>
-                ) : null}
+              <PaymentBadge status={booking.paymentStatus} shape="rounded-xs" />
+            </div>
+
+            <div className="mt-4 flex-1">
+              <p className="truncate text-body-sm font-medium text-ink" title={title}>
+                {title}
+              </p>
+              <p className="mt-1 text-body-sm tabular-nums text-muted">{formatTravel(booking.travelStart, booking.travelEnd)}</p>
+            </div>
+
+            <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4">
+              <div>
+                <p className="text-meta text-muted">Total</p>
+                <p className="text-body font-semibold tabular-nums text-ink">{formatMoney(booking.totalAmount)}</p>
               </div>
-              <div
-                className="mt-4 flex items-center justify-between gap-3 border-t pt-3"
-                style={{ borderColor: 'var(--ew-line)' }}
+              <button
+                type="button"
+                onClick={() => onView?.(booking)}
+                aria-label={`View ${booking.bookingNumber}`}
+                className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xs bg-[#cc785c] pl-3.5 pr-2.5 text-body-sm font-medium text-white transition-colors hover:bg-[#b36a4e] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/30"
               >
-                <div className="text-body-sm">
-                  <p className="font-medium text-[var(--ew-ink)]">{formatMoney(booking.totalAmount)}</p>
-                  <p className="text-xs text-[var(--ew-muted)]">
-                    Paid {formatMoney(booking.paid)} · Balance {formatMoney(booking.balance)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onView?.(booking)}
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-xs bg-[#cc785c] px-4 text-sm font-medium text-white transition-colors hover:bg-[#b36a4e]"
-                >
-                  View
-                  <MdKeyboardDoubleArrowRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))
-        ) : (
-          <p
-            className={`py-8 text-center text-sm ${error ? 'text-danger-strong' : 'text-[var(--ew-muted)]'}`}
-            role={error ? 'alert' : undefined}
-          >
-            {loading ? 'Loading bookings...' : error || 'No bookings match these filters.'}
-          </p>
-        )}
-      </div>
-      {createPortal(
-        <PackageFooter
-          page={page}
-          totalPages={totalPages}
-          total={total}
-          onPrevious={onPrevious}
-          onNext={onNext}
-          canPrevious={page > 1 && !loading}
-          canNext={page < totalPages && !loading}
-          className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.08)] md:hidden"
-        />,
-        document.body,
-      )}
-    </>
+                View
+                <MdKeyboardDoubleArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
