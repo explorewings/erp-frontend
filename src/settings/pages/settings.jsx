@@ -122,7 +122,7 @@ export default function Settings() {
 
   return (
     <>
-    <section className={`ew-rise space-y-4 md:space-y-6 ${(isCreateOpen || selectedUser || selectedMenu) ? 'blur-sm pointer-events-none select-none' : ''}`}>
+    <section className={`ew-rise mx-auto max-w-6xl space-y-4 md:space-y-6 ${(isCreateOpen || selectedUser || selectedMenu) ? 'blur-sm pointer-events-none select-none' : ''}`}>
       <PageBar className="justify-between md:!px-0">
         <SlidingTabs tabs={TABS} activeTab={activeTab} onChange={setActiveTab} ariaLabel="Settings sections" />
         {activeTab === 'users' && (
@@ -166,7 +166,7 @@ export default function Settings() {
       )}
 
       {activeTab === 'permissions' && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {accessItems.map((item) => {
             const meta = NAV_ITEMS.find((entry) => entry.key === item.code) || {}
             const Icon = meta.Icon || SettingsIcon

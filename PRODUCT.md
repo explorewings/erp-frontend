@@ -21,8 +21,8 @@ The back office behind the Explore Wings travel brand. The same company that sel
 ## Operating Context
 
 - Sits behind the public marketing site (`../frontend/`), which is the brand's customer-facing, dark and image-led face.
-- Catalogue data lives in a Neon Postgres database (`resorts`, `tour_packages`, `images`) served by the catalogue API (`../nestbackend/`) under the `/rest/v1` prefix.
-- The ERP's own auth backend is `../erpnestbackend` (NestJS + Drizzle over the same Neon database), served under `/rest/v1` on port 3001. The frontend targets it through `VITE_API_BASE_URL`.
+- Catalogue data lives in a Prisma Postgres database (`resorts`, `tour_packages`, `images`) served by the catalogue API (`../nestbackend/`) under the `/rest/v1` prefix.
+- The ERP's own auth backend is `../erpnestbackend` (NestJS + Drizzle over the same Prisma Postgres database), served under `/rest/v1` on port 3001. The frontend targets it through `VITE_API_BASE_URL`.
 - Sign-in is the entry point; the operations shell it leads into exists as a template (`src/erplayout/`) ready for real screens.
 
 ## Capabilities and Constraints
